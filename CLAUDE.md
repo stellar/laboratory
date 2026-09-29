@@ -29,13 +29,6 @@ APIs. The `main` branch is deployed to https://lab.stellar.org/.
 
 ## Common Issues and Solutions
 
-### Network Limits Fetch Failure
-
-`pnpm fetch-limits` or `pnpm dev` fails with "fetch failed" — network
-restrictions blocking Stellar RPC endpoints. The repo includes a committed
-`src/constants/networkLimits.ts` with recent values; if it exists, skip
-fetching. If pre-push hooks fail due to network: `git push --no-verify`.
-
 ### Husky Hooks Failing
 
 Skip pre-push hooks: `git push --no-verify` or `HUSKY=0 git push`. Fix tests
@@ -46,13 +39,14 @@ before pushing (preferred).
 **Problem**: Playwright e2e tests fail on one branch but pass on another, even
 though the code is correct.
 
-**Root Cause**: Playwright reuses a running dev server on the configured
-`PORT` (default 3000). If you switch branches without restarting the dev
-server, tests run against the old branch's code.
+**Root Cause**: Playwright reuses a running dev server on the configured `PORT`
+(default 3000). If you switch branches without restarting the dev server, tests
+run against the old branch's code.
 
 **Solution**:
 
-1. Kill any stale dev server on the configured port: `PORT="${PORT:-3000}"; lsof -i :"$PORT"` and kill the process
+1. Kill any stale dev server on the configured port:
+   `PORT="${PORT:-3000}"; lsof -i :"$PORT"` and kill the process
 2. Clear the Next.js cache: `rm -rf .next`
 3. Restart the dev server: `pnpm dev`
 4. Then run tests: `pnpm test:e2e`
@@ -78,7 +72,6 @@ server, tests run against the old branch's code.
 
 ### Stellar-Specific Rules
 
-- Never edit `src/constants/networkLimits.ts` manually (auto-generated)
 - Never edit `src/constants/stellarAssetContractSpec.ts` manually. Regenerate it
   with `pnpm fetch-sac-spec` (needs the stellar CLI) after a protocol or stellar
   CLI release that changes the SAC interface
