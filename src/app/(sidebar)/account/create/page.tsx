@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Text, Button, Icon, Notification } from "@stellar/design-system";
-import StellarHDWallet from "stellar-hd-wallet";
 
 import { useStore } from "@/store/useStore";
 import { useFriendBot } from "@/query/useFriendBot";
@@ -12,6 +11,7 @@ import { useIsTestingNetwork } from "@/hooks/useIsTestingNetwork";
 import { useNetworkChanged } from "@/hooks/useNetworkChanged";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
 import { localStorageSavedKeypairs } from "@/helpers/localStorageSavedKeypairs";
+import { generateMnemonic, keypairFromMnemonic } from "@/helpers/sep5";
 
 import { GenerateKeypair } from "@/components/GenerateKeypair";
 import { ExpandBox } from "@/components/ExpandBox";
@@ -73,13 +73,10 @@ export default function CreateAccount() {
     resetStates();
 
     // Generate 24-word mnemonic
-    const mnemonic = StellarHDWallet.generateMnemonic({
-      entropyBits: 256,
-      language: "english",
-    });
-    const wallet = StellarHDWallet.fromMnemonic(mnemonic);
-    const publicKey = wallet.getPublicKey(0);
-    const secret = wallet.getSecret(0);
+    const mnemonic = generateMnemonic();
+    const keypair = keypairFromMnemonic(mnemonic);
+    const publicKey = keypair.publicKey();
+    const secret = keypair.secret();
 
     if (IS_TESTING_NETWORK) {
       account.updateKeypair(publicKey, secret, mnemonic);
