@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Button, Input, Modal } from "@stellar/design-system";
 import { Keypair } from "@stellar/stellar-sdk";
-import StellarHDWallet from "stellar-hd-wallet";
 
 import { arrayItem } from "@/helpers/arrayItem";
 import { getSaveItemNetwork } from "@/helpers/getSaveItemNetwork";
 import { localStorageSavedKeypairs } from "@/helpers/localStorageSavedKeypairs";
+import { keypairFromMnemonic, validateMnemonic } from "@/helpers/sep5";
 
 import { Box } from "@/components/layout/Box";
 import { validate } from "@/validate";
@@ -36,7 +36,7 @@ export const AddKeypairManuallyModal = ({
       return "Secret key or recovery phrase is required";
     }
 
-    const isRecoveryPhraseValid = StellarHDWallet.validateMnemonic(input);
+    const isRecoveryPhraseValid = validateMnemonic(input);
     const secretKeyError = validate.getSecretKeyError(input);
 
     if (!isRecoveryPhraseValid && secretKeyError) {
@@ -55,11 +55,10 @@ export const AddKeypairManuallyModal = ({
     let secretKey = "";
 
     // Recovery phrase
-    if (StellarHDWallet.validateMnemonic(secretOrRecoveryInput)) {
-      const wallet = StellarHDWallet.fromMnemonic(secretOrRecoveryInput);
+    if (validateMnemonic(secretOrRecoveryInput)) {
       recoveryPhrase = secretOrRecoveryInput;
       // Get the first account
-      secretKey = wallet.getSecret(0);
+      secretKey = keypairFromMnemonic(secretOrRecoveryInput).secret();
     } else {
       // Secret key
       secretKey = secretOrRecoveryInput;

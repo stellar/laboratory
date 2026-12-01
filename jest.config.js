@@ -15,7 +15,7 @@ module.exports = {
   // are or pull in ESM-only dependencies; pnpm stores scoped packages as
   // @scope+name.
   transformIgnorePatterns: [
-    "/node_modules/.pnpm/(?!(?:@stellar\\+stellar-sdk|@exodus\\+bytes|@noble\\+hashes|@noble\\+ed25519|uint8array-extras|lodash-es|@trezor\\+[a-z-]+)@)",
+    "/node_modules/.pnpm/(?!(?:@stellar\\+stellar-sdk|@scure\\+[a-z0-9-]+|@exodus\\+bytes|@noble\\+hashes|@noble\\+ed25519|uint8array-extras|lodash-es|@trezor\\+[a-z-]+)@)",
   ],
   modulePathIgnorePatterns: ["tests/e2e"],
   moduleDirectories: ["node_modules", "<rootDir>"],
