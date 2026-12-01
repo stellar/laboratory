@@ -6,6 +6,7 @@ import {
 } from "@stellar/stellar-sdk";
 
 import { NetworkHeaders } from "@/types/types";
+import { getRpcUrlError, isLocalRpcUrl } from "@/helpers/rpcUrl";
 
 // Default time (in seconds) the built transaction stays valid before its time
 // bounds expire.
@@ -17,6 +18,7 @@ export const useBuildRpcTransaction = ({
   headers,
   networkPassphrase,
   operation,
+  networkLabel,
   timeoutInSeconds = DEFAULT_TX_TIMEOUT_SECONDS,
 }: {
   publicKey: string | undefined;
@@ -24,6 +26,9 @@ export const useBuildRpcTransaction = ({
   headers: NetworkHeaders;
   networkPassphrase: string;
   operation: any;
+  // The label of the active network. It is only used to make the error message
+  // actionable when the network has no RPC endpoint configured.
+  networkLabel?: string;
   // How long the built transaction stays valid before its time bounds expire.
   // Must be generous enough to cover the manual sign + submit steps (including
   // hardware wallets); otherwise the user gets a txTooLate error on submit.
@@ -39,6 +44,7 @@ export const useBuildRpcTransaction = ({
       timeoutInSeconds,
       headers,
       rpcUrl,
+      networkLabel,
     ],
     queryFn: async () => {
       if (!publicKey) {
@@ -49,12 +55,20 @@ export const useBuildRpcTransaction = ({
         throw "Operation is required.";
       }
 
-      const rpcServer = new StellarRpc.Server(rpcUrl, {
-        headers,
-        allowHttp: new URL(rpcUrl).hostname === "localhost",
-      });
+      // Mainnet has no public RPC endpoint, so the URL can legitimately be empty.
+      // Say what is missing instead of letting the SDK fail with a raw
+      // "Failed to construct 'URL'" TypeError.
+      const rpcUrlError = getRpcUrlError(rpcUrl, networkLabel);
+      if (rpcUrlError) {
+        throw rpcUrlError;
+      }
 
       try {
+        const rpcServer = new StellarRpc.Server(rpcUrl, {
+          headers,
+          allowHttp: isLocalRpcUrl(rpcUrl),
+        });
+
         const account = await rpcServer.getAccount(publicKey);
 
         const transaction = new TransactionBuilder(account, {

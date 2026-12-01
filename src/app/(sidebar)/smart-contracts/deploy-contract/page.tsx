@@ -39,6 +39,7 @@ import { DereferencedSchemaType } from "@/constants/jsonSchema";
 import { Routes } from "@/constants/routes";
 import { useIsXdrInit } from "@/hooks/useIsXdrInit";
 import { validate } from "@/validate";
+import { getRpcUrlError } from "@/helpers/rpcUrl";
 
 import * as StellarXdr from "@/helpers/StellarXdr";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
@@ -188,6 +189,11 @@ export default function DeployContract() {
   // ===========================================================================
   // Queries
   // ===========================================================================
+  // Mainnet has no public RPC endpoint, so the user has to point the Lab at
+  // an RPC node they trust. When that URL is missing, say so instead of letting
+  // the transaction build fail with an unhelpful error.
+  const rpcUrlError = getRpcUrlError(network.rpcUrl, network.label);
+
   const {
     data: rpcWasmBinary,
     isSuccess: isRpcWasmBinarySuccess,
@@ -211,6 +217,7 @@ export default function DeployContract() {
     rpcUrl: network.rpcUrl,
     headers: getNetworkHeaders(network, "rpc"),
     operation: uploadOp,
+    networkLabel: network.label,
     timeoutInSeconds: DEPLOY_TX_TIMEOUT_SECONDS,
   });
 
@@ -235,6 +242,7 @@ export default function DeployContract() {
     rpcUrl: network.rpcUrl,
     headers: getNetworkHeaders(network, "rpc"),
     operation: deployOp,
+    networkLabel: network.label,
     timeoutInSeconds: DEPLOY_TX_TIMEOUT_SECONDS,
   });
 
@@ -625,7 +633,7 @@ export default function DeployContract() {
                     }
                   />
 
-                  {uploadTxError ? (
+                  {uploadTxError && !rpcUrlError ? (
                     <Notification
                       title="Upload transaction error"
                       variant="error"
@@ -819,7 +827,7 @@ export default function DeployContract() {
                     </Card>
                   ) : null}
 
-                  {deployTxError ? (
+                  {deployTxError && !rpcUrlError ? (
                     <Notification
                       title="Deploy transaction error"
                       variant="error"
@@ -1012,6 +1020,11 @@ export default function DeployContract() {
           </Button>
         }
       />
+      {rpcUrlError ? (
+        <Notification title="RPC endpoint required" variant="error">
+          {rpcUrlError}
+        </Notification>
+      ) : null}
       <PageCard>{renderContent()}</PageCard>
     </Box>
   );

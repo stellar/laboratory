@@ -85,4 +85,50 @@ test.describe("Smart Contracts: Deploy Contract", () => {
     ).toBeVisible();
     await expect(page.getByLabel("Source account")).toBeHidden();
   });
+
+  test("Explains that Mainnet needs an RPC URL", async ({ page }) => {
+    // Mainnet has no public RPC endpoint, so the stored network has no RPC URL.
+    // Seeding it directly avoids the network settings review modal that only
+    // shows on the first visit to a network.
+    await page.addInitScript(() => {
+      window.localStorage.setItem(
+        "stellar_lab_network",
+        JSON.stringify({
+          id: "mainnet",
+          label: "Mainnet",
+          horizonUrl: "https://horizon.stellar.org",
+          rpcUrl: "",
+          passphrase: "Public Global Stellar Network ; September 2015",
+        }),
+      );
+    });
+
+    await page.goto(DEPLOY_CONTRACT_ROUTE);
+
+    // Reproduce the reported flow: pick a source account, choose a Wasm file
+    // and ask for the upload transaction.
+    await page.getByLabel("Source account").fill(SAVED_ACCOUNT_1);
+    await page.locator("#file-picker").setInputFiles({
+      name: "contract.wasm",
+      mimeType: "application/wasm",
+      buffer: Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
+    });
+
+    const buildUploadButton = page.getByRole("button", {
+      name: "Build upload transaction",
+    });
+    await expect(buildUploadButton).toBeEnabled();
+    await buildUploadButton.click();
+
+    // The user is told what is missing and what to do about it.
+    await expect(
+      page.getByText("No RPC URL is configured for Mainnet."),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Open the network selector in the header"),
+    ).toBeVisible();
+
+    // The raw URL error the SDK used to throw must not reach the user.
+    await expect(page.getByText(/Failed to construct 'URL'/)).toHaveCount(0);
+  });
 });
