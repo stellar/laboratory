@@ -12,7 +12,13 @@ import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
 import "./styles.scss";
 
-export type SupportedLanguage = "json" | "xdr" | "text" | "interface";
+export type SupportedLanguage =
+  | "json"
+  | "xdr"
+  | "text"
+  | "interface"
+  | "typescript"
+  | "markdown";
 
 const CODE_EDITOR_LINE_HEIGHT_PX = 18;
 
@@ -97,6 +103,10 @@ export const CodeEditor = ({
       case "xdr":
       case "interface":
         return "txt";
+      case "typescript":
+        return "ts";
+      case "markdown":
+        return "md";
       case "json":
       default:
         return selectedLanguage;

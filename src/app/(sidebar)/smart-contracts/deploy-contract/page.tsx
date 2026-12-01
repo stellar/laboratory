@@ -138,7 +138,7 @@ export default function DeployContract() {
         );
 
         if (hasConstructor) {
-          const contractSpec = await contract.Spec.fromWasm(wasmBinary);
+          const contractSpec = contract.Spec.fromWasm(wasmBinary);
           const constructorSpec = contractSpec?.jsonSchema(CONSTRUCTOR_KEY);
           const constructorSchema = dereferenceSchema(
             constructorSpec as JSONSchema7,
