@@ -9,7 +9,7 @@ import { TransactionTabEmptyMessage } from "@/components/TransactionTabEmptyMess
 import { formatAmount } from "@/helpers/formatAmount";
 import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
 import { getStellarExpertNetwork } from "@/helpers/getStellarExpertNetwork";
-import { getTransferEvents, TransferEvent } from "@/helpers/getTransferEvents";
+import { getTokenEvents, TokenEvent } from "@/helpers/getTokenEvents";
 
 import { STELLAR_EXPERT } from "@/constants/settings";
 import { useStore } from "@/store/useStore";
@@ -25,19 +25,19 @@ export const TokenSummary = ({
     native: {
       id: string;
       title: string;
-      items: TransferEvent[];
+      items: TokenEvent[];
     };
     asset: {
       id: string;
       title: string;
-      items: TransferEvent[];
+      items: TokenEvent[];
     };
   };
 
   const { network } = useStore();
 
-  const getGroupedTransferEvents = () => {
-    const formattedEvents = getTransferEvents(txDetails, network.passphrase);
+  const getGroupedTokenEvents = () => {
+    const formattedEvents = getTokenEvents(txDetails, network.passphrase);
 
     const groups: EventGroupsType = {
       asset: {
@@ -72,11 +72,17 @@ export const TokenSummary = ({
     muxedAddress,
     memo,
   }: {
-    address: string;
+    address?: string;
     muxedId?: string;
     muxedAddress?: string;
     memo?: string;
   }) => {
+    // A mint has no sender and a burn or clawback has no recipient, so the
+    // missing side of the row is shown as a dash.
+    if (!address) {
+      return <Text as="div" size="xs">--</Text>;
+    }
+
     const isContractAddress = address.startsWith("C");
     // Show the muxed (M... or W...) recipient, but link to its base address
     const displayAddress = muxedAddress || address;
@@ -120,6 +126,18 @@ export const TokenSummary = ({
     );
   };
 
+  /** The label shown in the Type column. */
+  const formatEventType = (type: TokenEvent["type"]) => {
+    const labels: Record<TokenEvent["type"], string> = {
+      transfer: "Transfer",
+      mint: "Mint",
+      burn: "Burn",
+      clawback: "Clawback",
+    };
+
+    return labels[type];
+  };
+
   const formatAssetAmount = (amount: string) => {
     return (
       <span className="TransactionTokenSummary__amount">
@@ -150,19 +168,19 @@ export const TokenSummary = ({
     );
   };
 
-  const groupedTransferEvents = getGroupedTransferEvents();
+  const groupedTokenEvents = getGroupedTokenEvents();
 
-  if (!groupedTransferEvents.length) {
+  if (!groupedTokenEvents.length) {
     return (
       <TransactionTabEmptyMessage title="No token summary">
-        This transaction has no token transfers.
+        This transaction has no token movements.
       </TransactionTabEmptyMessage>
     );
   }
 
   return (
     <Box gap="lg" addlClassName="TransactionTokenSummary">
-      {groupedTransferEvents.map((ev) => (
+      {groupedTokenEvents.map((ev) => (
         <Fragment key={ev.id}>
           <Box gap="md" data-testid={ev.id}>
             <Text as="div" size="xs" weight="regular">
@@ -173,12 +191,14 @@ export const TokenSummary = ({
               tableId="tx-dash-token-summary-assets"
               tableData={ev.items}
               tableHeaders={[
+                { id: "event-type", value: "Type" },
                 { id: "address-from", value: "From" },
                 { id: "address-to", value: "To" },
                 { id: "amount", value: "Amount" },
                 { id: "asset", value: "Asset" },
               ]}
-              formatDataRow={(ti: TransferEvent) => [
+              formatDataRow={(ti: TokenEvent) => [
+                { value: formatEventType(ti.type) },
                 {
                   value: formatAssetAddress({ address: ti.addressFrom }),
                   isOverflow: true,
@@ -195,7 +215,7 @@ export const TokenSummary = ({
                 { value: formatAssetAmount(ti.amount) },
                 { value: formatAsset(ti.assetCode, ti.assetIssuer) },
               ]}
-              cssGridTemplateColumns="minmax(210px, 1fr) minmax(210px, 1fr) minmax(160px, 1fr) minmax(110px, 1fr)"
+              cssGridTemplateColumns="minmax(90px, 0.4fr) minmax(210px, 1fr) minmax(210px, 1fr) minmax(160px, 1fr) minmax(110px, 1fr)"
               hidePagination={true}
             />
           </Box>

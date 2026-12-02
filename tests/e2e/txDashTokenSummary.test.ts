@@ -2,6 +2,7 @@ import { baseURL } from "../../playwright.config";
 import { expect, Locator, Page, test } from "@playwright/test";
 import {
   TX_EVENTS_MOCK_KALE,
+  TX_EVENTS_MOCK_MINT_BURN,
   TX_EVENTS_MOCK_MUXED,
   TX_EVENTS_MOCK_RESPONSE_EMPTY,
   TX_EVENTS_MOCK_RESPONSE_NO_CONTRACT_EVENTS,
@@ -32,25 +33,25 @@ test.describe("Transaction Dashboard: Token Summary", () => {
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 0,
-      cellIndex: 0,
+      cellIndex: 1,
       cellValue: "GBJX...G7YU",
     });
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 0,
-      cellIndex: 1,
+      cellIndex: 2,
       cellValue: "CDHN...FNJE",
     });
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 0,
-      cellIndex: 2,
+      cellIndex: 3,
       cellValue: "277.52",
     });
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 0,
-      cellIndex: 3,
+      cellIndex: 4,
       cellValue: "USDC",
     });
 
@@ -58,25 +59,25 @@ test.describe("Transaction Dashboard: Token Summary", () => {
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 1,
-      cellIndex: 0,
+      cellIndex: 1,
       cellValue: "CDHN...FNJE",
     });
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 1,
-      cellIndex: 1,
+      cellIndex: 2,
       cellValue: "CA6P...CJBE",
     });
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 1,
-      cellIndex: 2,
+      cellIndex: 3,
       cellValue: "277.52",
     });
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 1,
-      cellIndex: 3,
+      cellIndex: 4,
       cellValue: "USDC",
     });
 
@@ -93,25 +94,25 @@ test.describe("Transaction Dashboard: Token Summary", () => {
     await testTableCellValue({
       tableRows: contracNativeRows,
       rowIndex: 0,
-      cellIndex: 0,
+      cellIndex: 1,
       cellValue: "CA6P...CJBE",
     });
     await testTableCellValue({
       tableRows: contracNativeRows,
       rowIndex: 0,
-      cellIndex: 1,
+      cellIndex: 2,
       cellValue: "CDHN...FNJE",
     });
     await testTableCellValue({
       tableRows: contracNativeRows,
       rowIndex: 0,
-      cellIndex: 2,
+      cellIndex: 3,
       cellValue: "1,107.97",
     });
     await testTableCellValue({
       tableRows: contracNativeRows,
       rowIndex: 0,
-      cellIndex: 3,
+      cellIndex: 4,
       cellValue: "XLM",
     });
 
@@ -119,25 +120,25 @@ test.describe("Transaction Dashboard: Token Summary", () => {
     await testTableCellValue({
       tableRows: contracNativeRows,
       rowIndex: 1,
-      cellIndex: 0,
+      cellIndex: 1,
       cellValue: "CDHN...FNJE",
     });
     await testTableCellValue({
       tableRows: contracNativeRows,
       rowIndex: 1,
-      cellIndex: 1,
+      cellIndex: 2,
       cellValue: "GBJX...G7YU",
     });
     await testTableCellValue({
       tableRows: contracNativeRows,
       rowIndex: 1,
-      cellIndex: 2,
+      cellIndex: 3,
       cellValue: "1,107.97",
     });
     await testTableCellValue({
       tableRows: contracNativeRows,
       rowIndex: 1,
-      cellIndex: 3,
+      cellIndex: 4,
       cellValue: "XLM",
     });
   });
@@ -184,16 +185,16 @@ test.describe("Transaction Dashboard: Token Summary", () => {
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 2,
-      cellIndex: 0,
+      cellIndex: 1,
       cellValue: "CA6P...CJBE",
     });
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 2,
-      cellIndex: 1,
+      cellIndex: 2,
       cellValue: "CDHN...FNJE",
     });
-    await expect(contracTokensRows.nth(2).locator("td").nth(3)).toHaveText("");
+    await expect(contracTokensRows.nth(2).locator("td").nth(4)).toHaveText("");
 
     // Only the real native SAC transfer is in the XLM group
     const nativeContainer = page.getByTestId("native-ev");
@@ -204,26 +205,50 @@ test.describe("Transaction Dashboard: Token Summary", () => {
     await testTableCellValue({
       tableRows: nativeRows,
       rowIndex: 0,
-      cellIndex: 0,
+      cellIndex: 1,
       cellValue: "CDHN...FNJE",
     });
     await testTableCellValue({
       tableRows: nativeRows,
       rowIndex: 0,
-      cellIndex: 3,
+      cellIndex: 4,
       cellValue: "XLM",
     });
   });
 
-  test("KALE: no transfer events", async ({ page }) => {
+  test("KALE: mint events", async ({ page }) => {
     await eventsData({
       page,
       mockResponse: TX_EVENTS_MOCK_KALE,
     });
 
-    await expect(
-      page.getByText("This transaction has no token transfers."),
-    ).toBeVisible();
+    // The issuer minted KALE, so the transaction moves tokens even though it
+    // has no transfer events.
+    const contractTokensContainer = page.getByTestId("asset-ev");
+    await expect(contractTokensContainer).toBeVisible();
+    const contracTokensRows = contractTokensContainer.locator("tbody tr");
+    await expect(contracTokensRows).toHaveCount(3);
+
+    await testTableCellValue({
+      tableRows: contracTokensRows,
+      rowIndex: 0,
+      cellIndex: 0,
+      cellValue: "Mint",
+    });
+    // A mint has no sender
+    await expect(contracTokensRows.nth(0).locator("td").nth(1)).toHaveText("--");
+    await testTableCellValue({
+      tableRows: contracTokensRows,
+      rowIndex: 0,
+      cellIndex: 2,
+      cellValue: "GD3G...WLKD",
+    });
+    await testTableCellValue({
+      tableRows: contracTokensRows,
+      rowIndex: 0,
+      cellIndex: 3,
+      cellValue: "2.98",
+    });
   });
 
   test("Muxed account", async ({ page }) => {
@@ -245,13 +270,13 @@ test.describe("Transaction Dashboard: Token Summary", () => {
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 0,
-      cellIndex: 1,
+      cellIndex: 2,
       cellValue: "MC4N...GIQE",
     });
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 0,
-      cellIndex: 1,
+      cellIndex: 2,
       cellValue: "Muxed ID: 1",
     });
 
@@ -260,12 +285,99 @@ test.describe("Transaction Dashboard: Token Summary", () => {
     await expect(assetTokensContainer).toBeHidden();
   });
 
-  test.describe("No transfer events", () => {
+  test("Mint and burn", async ({ page }) => {
+    await eventsData({
+      page,
+      mockResponse: TX_EVENTS_MOCK_MINT_BURN,
+      networkId: "mainnet",
+    });
+
+    const nativeContainer = page.getByTestId("native-ev");
+    await expect(nativeContainer).toBeVisible();
+    const nativeRows = nativeContainer.locator("tbody tr");
+    await expect(nativeRows).toHaveCount(3);
+
+    // A transfer has both sides
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 0,
+      cellIndex: 0,
+      cellValue: "Transfer",
+    });
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 0,
+      cellIndex: 1,
+      cellValue: "GBJX...G7YU",
+    });
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 0,
+      cellIndex: 2,
+      cellValue: "CA6P...CJBE",
+    });
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 0,
+      cellIndex: 3,
+      cellValue: "1.49",
+    });
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 0,
+      cellIndex: 4,
+      cellValue: "XLM",
+    });
+
+    // A mint has no sender
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 1,
+      cellIndex: 0,
+      cellValue: "Mint",
+    });
+    await expect(nativeRows.nth(1).locator("td").nth(1)).toHaveText("--");
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 1,
+      cellIndex: 2,
+      cellValue: "CA6P...CJBE",
+    });
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 1,
+      cellIndex: 3,
+      cellValue: "10.00",
+    });
+
+    // A burn has no recipient
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 2,
+      cellIndex: 0,
+      cellValue: "Burn",
+    });
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 2,
+      cellIndex: 1,
+      cellValue: "GBJX...G7YU",
+    });
+    await expect(nativeRows.nth(2).locator("td").nth(2)).toHaveText("--");
+    await testTableCellValue({
+      tableRows: nativeRows,
+      rowIndex: 2,
+      cellIndex: 3,
+      cellValue: "5.00",
+    });
+  });
+
+  test.describe("No token events", () => {
     test("Contract events empty", async ({ page }) => {
       await eventsData({ page, mockResponse: TX_EVENTS_MOCK_RESPONSE_EMPTY });
 
       await expect(
-        page.getByText("This transaction has no token transfers."),
+        page.getByText("This transaction has no token movements."),
       ).toBeVisible();
     });
 
@@ -276,7 +388,7 @@ test.describe("Transaction Dashboard: Token Summary", () => {
       });
 
       await expect(
-        page.getByText("This transaction has no token transfers."),
+        page.getByText("This transaction has no token movements."),
       ).toBeVisible();
     });
   });
