@@ -28,11 +28,20 @@ export const useSEContractInfo = ({
         return null;
       }
 
+      let response: Response;
+
       try {
-        const response = await fetch(
+        response = await fetch(
           `${STELLAR_EXPERT_API}/${network}/contract/${contractId}`,
         );
+      } catch {
+        // fetch() only rejects on a network error. Stellar.Expert sometimes
+        // blocks requests with a 403 that has no CORS header, which the
+        // browser reports only as "Failed to fetch".
+        throw "Stellar.Expert is unavailable right now, so some contract info is missing. Data loaded from RPC isn’t affected.";
+      }
 
+      try {
         const responseJson = await response.json();
 
         if (responseJson.error) {
