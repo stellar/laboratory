@@ -451,7 +451,16 @@ export const ContractInfo = ({
             tab6={{
               id: "contract-bindings",
               label: "Bindings",
-              content: <Bindings />,
+              content: !isDataLoaded ? (
+                <NoContractLoadedView />
+              ) : (
+                <Bindings
+                  wasmBinary={wasmBinary}
+                  isWasmBinaryLoading={isWasmBinaryLoading}
+                  wasmBinaryError={wasmBinaryError}
+                  isSacType={isSacType}
+                />
+              ),
               isDisabled: !isDataLoaded,
             }}
             tab7={{
