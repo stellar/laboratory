@@ -80,7 +80,7 @@ export const TokenSummary = ({
     // A mint has no sender and a burn or clawback has no recipient, so the
     // missing side of the row is shown as a dash.
     if (!address) {
-      return <Text as="div" size="xs">--</Text>;
+      return <Text as="div" size="xs">—</Text>;
     }
 
     const isContractAddress = address.startsWith("C");

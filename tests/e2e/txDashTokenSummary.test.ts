@@ -236,7 +236,7 @@ test.describe("Transaction Dashboard: Token Summary", () => {
       cellValue: "Mint",
     });
     // A mint has no sender
-    await expect(contracTokensRows.nth(0).locator("td").nth(1)).toHaveText("--");
+    await expect(contracTokensRows.nth(0).locator("td").nth(1)).toHaveText("—");
     await testTableCellValue({
       tableRows: contracTokensRows,
       rowIndex: 0,
@@ -336,7 +336,7 @@ test.describe("Transaction Dashboard: Token Summary", () => {
       cellIndex: 0,
       cellValue: "Mint",
     });
-    await expect(nativeRows.nth(1).locator("td").nth(1)).toHaveText("--");
+    await expect(nativeRows.nth(1).locator("td").nth(1)).toHaveText("—");
     await testTableCellValue({
       tableRows: nativeRows,
       rowIndex: 1,
@@ -363,7 +363,7 @@ test.describe("Transaction Dashboard: Token Summary", () => {
       cellIndex: 1,
       cellValue: "GBJX...G7YU",
     });
-    await expect(nativeRows.nth(2).locator("td").nth(2)).toHaveText("--");
+    await expect(nativeRows.nth(2).locator("td").nth(2)).toHaveText("—");
     await testTableCellValue({
       tableRows: nativeRows,
       rowIndex: 2,
