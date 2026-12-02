@@ -29,6 +29,16 @@ const eslintConfig = [
       "react-hooks/refs": "off",
       "react-hooks/set-state-in-effect": "off",
       "react-hooks/static-components": "off",
+      // The `it` attribute reads like a typo of `id` and ends up in the DOM,
+      // where it is easy to mistake for a real attribute. Disallow it (#1494).
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='it']",
+          message:
+            "Do not use the `it` attribute on elements or components. Use a descriptive attribute name instead.",
+        },
+      ],
     },
   },
   {
