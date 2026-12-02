@@ -19,6 +19,7 @@ export const useBuildRpcTransaction = ({
   networkPassphrase,
   operation,
   networkLabel,
+  networkId,
   timeoutInSeconds = DEFAULT_TX_TIMEOUT_SECONDS,
 }: {
   publicKey: string | undefined;
@@ -29,6 +30,8 @@ export const useBuildRpcTransaction = ({
   // The label of the active network. It is only used to make the error message
   // actionable when the network has no RPC endpoint configured.
   networkLabel?: string;
+  // The id of the active network, used for the same reason.
+  networkId?: string;
   // How long the built transaction stays valid before its time bounds expire.
   // Must be generous enough to cover the manual sign + submit steps (including
   // hardware wallets); otherwise the user gets a txTooLate error on submit.
@@ -45,6 +48,7 @@ export const useBuildRpcTransaction = ({
       headers,
       rpcUrl,
       networkLabel,
+      networkId,
     ],
     queryFn: async () => {
       if (!publicKey) {
@@ -58,7 +62,7 @@ export const useBuildRpcTransaction = ({
       // Mainnet has no public RPC endpoint, so the URL can legitimately be empty.
       // Say what is missing instead of letting the SDK fail with a raw
       // "Failed to construct 'URL'" TypeError.
-      const rpcUrlError = getRpcUrlError(rpcUrl, networkLabel);
+      const rpcUrlError = getRpcUrlError(rpcUrl, networkLabel, networkId);
       if (rpcUrlError) {
         throw rpcUrlError;
       }

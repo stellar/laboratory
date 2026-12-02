@@ -56,13 +56,21 @@ export const isLocalRpcUrl = (url: string): boolean => {
 export const getRpcUrlError = (
   rpcUrl: string,
   networkLabel?: string,
+  networkId?: string,
 ): string | undefined => {
   const network = networkLabel ? ` for ${networkLabel}` : "";
   const where =
-    "Open the network selector in the header and enter the URL of an RPC node";
+    "open the network selector in the header and enter the URL of an RPC node you trust";
 
   if (!rpcUrl || !rpcUrl.trim()) {
-    return `No RPC URL is configured${network}. ${where} to build transactions.`;
+    // Mainnet has no public RPC endpoint, so the user has to provide one. Saying
+    // so explains why there is no default to copy.
+    const reason =
+      networkId === "mainnet"
+        ? "Stellar does not publish a public Mainnet RPC endpoint, so "
+        : "";
+
+    return `No RPC URL is configured${network}. ${reason}${where} to build transactions.`;
   }
 
   if (!isValidRpcUrl(rpcUrl)) {

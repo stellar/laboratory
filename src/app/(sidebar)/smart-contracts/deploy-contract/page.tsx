@@ -192,7 +192,7 @@ export default function DeployContract() {
   // Mainnet has no public RPC endpoint, so the user has to point the Lab at
   // an RPC node they trust. When that URL is missing, say so instead of letting
   // the transaction build fail with an unhelpful error.
-  const rpcUrlError = getRpcUrlError(network.rpcUrl, network.label);
+  const rpcUrlError = getRpcUrlError(network.rpcUrl, network.label, network.id);
 
   const {
     data: rpcWasmBinary,
@@ -218,6 +218,7 @@ export default function DeployContract() {
     headers: getNetworkHeaders(network, "rpc"),
     operation: uploadOp,
     networkLabel: network.label,
+    networkId: network.id,
     timeoutInSeconds: DEPLOY_TX_TIMEOUT_SECONDS,
   });
 
@@ -243,6 +244,7 @@ export default function DeployContract() {
     headers: getNetworkHeaders(network, "rpc"),
     operation: deployOp,
     networkLabel: network.label,
+    networkId: network.id,
     timeoutInSeconds: DEPLOY_TX_TIMEOUT_SECONDS,
   });
 

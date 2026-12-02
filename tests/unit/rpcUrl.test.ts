@@ -71,4 +71,16 @@ describe("getRpcUrlError", () => {
     const error = getRpcUrlError("");
     expect(error).toContain("No RPC URL is configured");
   });
+
+  it("explains that Mainnet has no public RPC endpoint", () => {
+    const error = getRpcUrlError("", "Mainnet", "mainnet");
+    expect(error).toContain(
+      "Stellar does not publish a public Mainnet RPC endpoint",
+    );
+  });
+
+  it("does not mention Mainnet for another network", () => {
+    const error = getRpcUrlError("", "Custom", "custom");
+    expect(error).not.toContain("Mainnet");
+  });
 });

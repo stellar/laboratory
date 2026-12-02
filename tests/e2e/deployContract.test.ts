@@ -125,7 +125,7 @@ test.describe("Smart Contracts: Deploy Contract", () => {
       page.getByText("No RPC URL is configured for Mainnet."),
     ).toBeVisible();
     await expect(
-      page.getByText("Open the network selector in the header"),
+      page.getByText("open the network selector in the header"),
     ).toBeVisible();
 
     // The raw URL error the SDK used to throw must not reach the user.
