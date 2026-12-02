@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Button,
   Icon,
   Input,
   Loader,
@@ -11,6 +10,7 @@ import {
 import { Box } from "@/components/layout/Box";
 import { CodeEditor } from "@/components/CodeEditor";
 import { ErrorText } from "@/components/ErrorText";
+import { InputSideElement } from "@/components/InputSideElement";
 import { SdsLink } from "@/components/SdsLink";
 
 import { downloadFile } from "@/helpers/downloadFile";
@@ -98,7 +98,10 @@ export const Bindings = ({
 
   if (!isSacType && wasmBinaryError) {
     return (
-      <Notification variant="error" title="There was an error">
+      <Notification
+        variant="error"
+        title="Couldn’t generate TypeScript bindings."
+      >
         <ErrorText errorMessage={wasmBinaryError.message} size="sm" />
       </Notification>
     );
@@ -106,9 +109,13 @@ export const Bindings = ({
 
   if (!result) {
     return (
-      <Notification variant="error" title="Contract Wasm is not available">
-        TypeScript bindings are generated from the contract’s Wasm, which
-        couldn’t be loaded.
+      <Notification
+        variant="error"
+        title="Couldn’t generate TypeScript bindings."
+      >
+        We couldn’t load this contract’s code, so we can’t generate TypeScript
+        bindings for it. Check that the contract ID is correct and that it’s
+        deployed on the selected network.
       </Notification>
     );
   }
@@ -147,32 +154,31 @@ export const Bindings = ({
     <Box gap="md">
       <Notification variant="success" title="TypeScript bindings">
         A fully typed npm package for this contract, generated in your browser
-        using{" "}
+        using the{" "}
         <SdsLink href="https://stellar.github.io/js-stellar-sdk/reference/contracts-bindings/">
-          the Stellar SDK’s BindingGenerator
+          Stellar SDK’s BindingGenerator
         </SdsLink>
         .
       </Notification>
 
-      <Box gap="md" direction="row" wrap="wrap" justify="end">
-        <Input
-          id="bindings-contract-name"
-          fieldSize="md"
-          label="Package name"
-          value={contractNameInput}
-          onChange={(e) => setContractNameInput(e.target.value)}
-        />
-
-        <Button
-          variant="tertiary"
-          size="sm"
-          icon={<Icon.Download01 />}
-          iconPosition="left"
-          onClick={handleDownloadZip}
-        >
-          Download ZIP
-        </Button>
-      </Box>
+      <Input
+        id="bindings-contract-name"
+        fieldSize="md"
+        label="Package name"
+        value={contractNameInput}
+        onChange={(e) => setContractNameInput(e.target.value)}
+        rightElement={
+          <InputSideElement
+            variant="button"
+            placement="right"
+            icon={<Icon.Download01 />}
+            iconPosition="left"
+            onClick={handleDownloadZip}
+          >
+            Download ZIP
+          </InputSideElement>
+        }
+      />
 
       {zipError ? (
         <Box gap="md" direction="row" justify="end">
