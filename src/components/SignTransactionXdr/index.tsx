@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   FeeBumpTransaction,
   Transaction,
@@ -142,10 +142,19 @@ export const SignTransactionXdr = ({
   // All signatures count
   const [allSigsCount, setAllSigsCount] = useState(initSigsCount);
 
+  // A secret key has to be valid and may only be used once, otherwise the same
+  // signature would be added twice.
+  const validateSecretKey = useCallback(
+    (value: string, index: number, values: string[]) =>
+      validate.getSecretKeyError(value) ||
+      validate.getDuplicateSecretKeyError(value, index, values),
+    [],
+  );
+
   const HAS_SECRET_KEYS = secretKeyInputs.some((input) => input !== "");
-  const HAS_INVALID_SECRET_KEYS = secretKeyInputs.some((input) => {
+  const HAS_INVALID_SECRET_KEYS = secretKeyInputs.some((input, index) => {
     if (input.length) {
-      return validate.getSecretKeyError(input);
+      return validateSecretKey(input, index, secretKeyInputs);
     }
     return false;
   });
@@ -730,7 +739,7 @@ export const SignTransactionXdr = ({
 
               setSecretKeyInputs(val);
             }}
-            validate={validate.getSecretKeyError}
+            validate={validateSecretKey}
             placeholder="Secret key (starting with S) or hash preimage (in hex)"
             autocomplete="off"
             isPassword
