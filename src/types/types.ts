@@ -511,8 +511,7 @@ export type NetworkLimits = {
   tx_max_size_bytes: number;
   tx_max_contract_events_size_bytes: number;
   contract_data_key_size_bytes: number;
-  // The backend does not return this field yet
-  contract_data_entry_size_bytes?: number;
+  contract_data_entry_size_bytes: number;
   contract_max_size_bytes: number;
 
   // Ledger-wide limits
@@ -549,6 +548,7 @@ export type NetworkLimits = {
   state_size_rent_fee_growth_factor: number;
 
   network_passphrase: string;
+  rpc_url: string;
 };
 
 /**

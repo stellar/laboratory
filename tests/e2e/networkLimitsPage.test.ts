@@ -112,10 +112,9 @@ test.describe("Network Limits page on Mainnet", () => {
       "",
     ]);
 
-    // The backend does not return contract_data_entry_size_bytes yet
     await expect(getTableRow(rows, 10)).toHaveText([
       "Individual ledger entry sizecontract data entry",
-      "",
+      `${formatFileSize(MAINNET_LIMITS.contract_data_entry_size_bytes, "binary")}`,
       "",
     ]);
 

@@ -219,10 +219,10 @@ const ResourceLimitsSection = ({ limits }: { limits: NetworkLimitsType }) => {
     {
       setting: "Individual ledger entry size",
       setting_note: "contract data entry",
-      perTransaction:
-        limits.contract_data_entry_size_bytes === undefined
-          ? undefined
-          : formatBytes(limits.contract_data_entry_size_bytes, "binary"),
+      perTransaction: formatBytes(
+        limits.contract_data_entry_size_bytes,
+        "binary",
+      ),
       ledgerWide: undefined,
     },
     {

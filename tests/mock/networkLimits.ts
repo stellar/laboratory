@@ -12,6 +12,7 @@ export const MOCK_NETWORK_LIMITS_MAINNET: BENetworkLimitsResponse = {
   tx_max_write_bytes: 132096,
   tx_max_contract_events_size_bytes: 16384,
   contract_data_key_size_bytes: 250,
+  contract_data_entry_size_bytes: 65536,
   contract_max_size_bytes: 131072,
   ledger_max_instructions: "580000000",
   ledger_max_disk_read_entries: 1000,
@@ -70,4 +71,5 @@ export const MOCK_NETWORK_LIMITS_MAINNET: BENetworkLimitsResponse = {
   rent_fee_1kb_state_size_high: "10000",
   state_size_rent_fee_growth_factor: 5000,
   network_passphrase: "Public Global Stellar Network ; September 2015",
+  rpc_url: "https://mainnet.sorobanrpc.com",
 };
