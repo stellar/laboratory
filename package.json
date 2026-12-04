@@ -7,9 +7,7 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "fetch-limits": "node scripts/fetch-network-limits.mjs",
     "fetch-sac-spec": "node scripts/fetch-sac-spec.mjs",
-    "predev": "pnpm fetch-limits",
     "dev": "NEXT_PUBLIC_COMMIT_HASH=$(git rev-parse --short HEAD) NEXT_PUBLIC_ENABLE_EXPLORER=true next dev",
     "build": "next build",
     "start": "next start",
