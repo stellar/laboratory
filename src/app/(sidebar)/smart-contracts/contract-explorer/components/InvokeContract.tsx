@@ -34,7 +34,7 @@ export const InvokeContract = ({
         return (
           <InvokeContractForm
             contractSpec={contractSpec}
-            key={funcName}
+            key={`${contractId}-${funcName}`}
             contractId={contractId}
             funcName={funcName}
             signingMethod={signingMethod}
