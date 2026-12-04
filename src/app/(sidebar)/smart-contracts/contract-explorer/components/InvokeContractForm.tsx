@@ -315,6 +315,11 @@ export const InvokeContractForm = ({
     }
   };
 
+  const getInvokeValue = (): SorobanInvokeValue => ({
+    ...formValue,
+    contract_id: contractId,
+  });
+
   const handleRedirectToBuildFlow = () => {
     resetAll();
 
@@ -329,7 +334,7 @@ export const InvokeContractForm = ({
     setBuildSorobanOperation({
       operation_type: "invoke_contract_function",
       params: {
-        invoke_contract: JSON.stringify(formValue),
+        invoke_contract: JSON.stringify(getInvokeValue()),
       },
       source_account: "",
     });
@@ -382,17 +387,19 @@ export const InvokeContractForm = ({
         memo: {},
       };
 
+      const invokeValue = getInvokeValue();
+
       const sorobanOperation = {
         operation_type: "invoke_contract_function",
         params: {
-          contract_id: formValue.contract_id,
-          function_name: formValue.function_name,
-          args: formValue.args,
+          contract_id: invokeValue.contract_id,
+          function_name: invokeValue.function_name,
+          args: invokeValue.args,
         },
       };
 
       const { xdr, error } = getTxnToSimulate(
-        formValue,
+        invokeValue,
         txnParams,
         sorobanOperation,
         network.passphrase,
