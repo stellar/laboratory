@@ -584,6 +584,13 @@ export default function DeployContract() {
       );
     }
 
+    if(!network.rpcUrl) {
+      return <Notification variant="warning" title="Attention">
+            RPC URL is required to upload and deploy contract. You can add it in
+            the network settings in the upper right corner.
+          </Notification>
+    }
+
     return (
       <>
         <SourceAccountPicker
