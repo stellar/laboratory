@@ -16,6 +16,7 @@ import { SAVED_ACCOUNT_1 } from "./mock/localStorage";
 
 const DEPLOY_CONTRACT_ROUTE = `${baseURL}/smart-contracts/deploy-contract`;
 const FUTURENET_ROUTE = `${DEPLOY_CONTRACT_ROUTE}?$=network$id=futurenet&label=Futurenet&horizonUrl=https:////horizon-futurenet.stellar.org&rpcUrl=https:////rpc-futurenet.stellar.org&passphrase=Test%20SDF%20Future%20Network%20/;%20October%202022;;`;
+const NO_RPC_URL_ROUTE = `${DEPLOY_CONTRACT_ROUTE}?$=network$id=custom&label=Custom&horizonUrl=https:////custom-horizon.net&rpcUrl=&passphrase=Custom%20Passphrase;;`;
 
 test.describe("Smart Contracts: Deploy Contract", () => {
   test.beforeEach(async ({ page }) => {
@@ -82,6 +83,18 @@ test.describe("Smart Contracts: Deploy Contract", () => {
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Switch to mainnet" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Source account")).toBeHidden();
+  });
+
+  test("Shows RPC URL required alert when no RPC URL is set", async ({
+    page,
+  }) => {
+    await page.goto(NO_RPC_URL_ROUTE);
+
+    await expect(page.locator("h1")).toHaveText("Upload and deploy contract");
+    await expect(
+      page.getByText(/RPC URL is required to upload and deploy contract/),
     ).toBeVisible();
     await expect(page.getByLabel("Source account")).toBeHidden();
   });
