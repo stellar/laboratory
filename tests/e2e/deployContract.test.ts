@@ -94,7 +94,12 @@ test.describe("Smart Contracts: Deploy Contract", () => {
 
     await expect(page.locator("h1")).toHaveText("Upload and deploy contract");
     await expect(
-      page.getByText(/RPC URL is required to upload and deploy contract/),
+      page.getByText("RPC URL required", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Set an RPC URL in the network settings to upload and deploy a contract.",
+      ),
     ).toBeVisible();
     await expect(page.getByLabel("Source account")).toBeHidden();
   });
