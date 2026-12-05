@@ -69,3 +69,25 @@ export const MOCK_SAC_CONTRACT_TYPE_RESPONSE = {
     latestLedger: 245589,
   },
 };
+
+// A contract whose executable is a Wasm, so the contract explorer starts the
+// Wasm download and the GitHub build attestation lookup. Generated with the
+// Stellar SDK from MOCK_CONTRACT_ID and the Wasm hash below.
+export const MOCK_WASM_HASH =
+  "a0db88b6da6f83bf1c2c8fafcc8fa9cf9d2abc7f8507d831d086aa2c6ad5fc1b";
+export const MOCK_WASM_CONTRACT_TYPE_RESPONSE = {
+  jsonrpc: "2.0",
+  id: 1,
+  result: {
+    entries: [
+      {
+        key: "AAAABgAAAAEg/u86MzPrVcpNrsFUa84T82Kss8DLAE9ZMxLqhM22HwAAABQAAAAB",
+        xdr: "AAAABgAAAAAAAAABIP7vOjMz61XKTa7BVGvOE/NirLPAywBPWTMS6oTNth8AAAAUAAAAAQAAABMAAAAAoNuIttpvg78cLI+vzI+pz50qvH+FB9gx0IaqLGrV/BsAAAAA",
+        lastModifiedLedgerSeq: 245559,
+        liveUntilLedgerSeq: 366382,
+        extXdr: "AAAAAA==",
+      },
+    ],
+    latestLedger: 245589,
+  },
+};
