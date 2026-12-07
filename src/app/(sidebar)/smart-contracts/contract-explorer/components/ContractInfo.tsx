@@ -53,6 +53,7 @@ export const ContractInfo = ({
   wasmHash,
   wasmBinary,
   isWasmBinaryLoading,
+  isBuildInfoLoading,
   wasmBinaryError,
   network,
   isLoading,
@@ -65,6 +66,11 @@ export const ContractInfo = ({
   wasmHash: string | null | undefined;
   wasmBinary: Uint8Array | null | undefined;
   isWasmBinaryLoading: boolean;
+  /**
+   * True while the build verification is still being resolved, that is while the
+   * Wasm is downloading or the GitHub attestation is in flight.
+   */
+  isBuildInfoLoading: boolean;
   wasmBinaryError: Error | null;
   network: Network | EmptyObj;
   isLoading: boolean;
@@ -163,6 +169,10 @@ export const ContractInfo = ({
                   {sourceRepo}
                   <Icon.LinkExternal01 />
                 </SdsLink>
+              ) : isBuildInfoLoading ? (
+                // The source repository comes from the attestation, which may
+                // still be loading. Saying "Unavailable" here would be wrong.
+                <Loader />
               ) : (
                 <Box align="center" direction="row" gap="xs">
                   Unavailable
@@ -346,7 +356,7 @@ export const ContractInfo = ({
               Contract
             </Text>
 
-            {infoData ? (
+            {infoData && !isBuildInfoLoading ? (
               <BuildVerifiedBadge
                 status={
                   isSacType
@@ -429,7 +439,7 @@ export const ContractInfo = ({
                   }
                 />
               ),
-              isDisabled: !isDataLoaded,
+              isDisabled: !isDataLoaded || isBuildInfoLoading,
             }}
             tab4={{
               id: "contract-contract-storage",
@@ -446,7 +456,7 @@ export const ContractInfo = ({
                   isActive={activeTab === "contract-build-info"}
                 />
               ),
-              isDisabled: !isDataLoaded || isSacType,
+              isDisabled: !isDataLoaded || isSacType || isBuildInfoLoading,
             }}
             tab6={{
               id: "contract-bindings",

@@ -1,5 +1,6 @@
 import { baseURL } from "../../playwright.config";
 import { test, expect, Page } from "@playwright/test";
+import { xdr } from "@stellar/stellar-sdk";
 import { STELLAR_EXPERT_API } from "@/constants/settings";
 import {
   MOCK_LOCAL_STORAGE,
@@ -13,6 +14,7 @@ import {
   MOCK_CONTRACT_INFO_RESPONSE_SUCCESS,
   MOCK_SAC_CONTRACT_ID,
   MOCK_SAC_CONTRACT_TYPE_RESPONSE,
+  MOCK_WASM_CONTRACT_TYPE_RESPONSE,
 } from "./mock/smartContracts";
 import { mockRpcRequest } from "./mock/helpers";
 
@@ -27,6 +29,79 @@ test.describe("Smart Contracts: Contract Info", () => {
     await expect(
       page.getByRole("button", { name: "Load contract" }),
     ).toBeDisabled();
+  });
+
+  test("Renders the contract info before the build verification resolves", async ({
+    page,
+  }) => {
+    // The contract instance resolves right away, the Wasm download does not, so
+    // the build verification is still pending while the info card is rendered.
+    await page.route(
+      "https://soroban-testnet.stellar.org",
+      async (route) => {
+        const postData = route.request().postDataJSON();
+
+        if (postData?.method === "getLedgerEntries") {
+          // The Wasm is fetched by its hash, which the SDK does with a contract
+          // code ledger key. That request is the slow one.
+          const keys = postData?.params?.keys ?? [];
+          const isContractCode = keys.some((key: string) => {
+            try {
+              return xdr.LedgerKey.fromXdr(key, "base64").type === "contractCode";
+            } catch {
+              return false;
+            }
+          });
+
+          if (isContractCode) {
+            await new Promise((resolve) => setTimeout(resolve, 8000));
+            await route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: JSON.stringify({
+                jsonrpc: "2.0",
+                id: 1,
+                result: { entries: [], latestLedger: 245589 },
+              }),
+            });
+            return;
+          }
+
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(MOCK_WASM_CONTRACT_TYPE_RESPONSE),
+          });
+          return;
+        }
+
+        await route.fallback();
+      },
+    );
+
+    await page.route(
+      `${STELLAR_EXPERT_API}/testnet/contract/${MOCK_CONTRACT_ID}`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(MOCK_CONTRACT_INFO_RESPONSE_SUCCESS),
+        });
+      },
+    );
+
+    const contractIdInput = page.getByLabel("Contract ID");
+    await contractIdInput.fill(MOCK_CONTRACT_ID);
+    await page.getByRole("button", { name: "Load contract" }).click();
+
+    // The info card is rendered, even though the Wasm is still downloading.
+    await expect(page.getByText("Wasm hash")).toBeVisible();
+
+    // The build verification has not resolved yet, so the card must not claim
+    // that the build is unverified, and the source code must not be reported as
+    // unavailable.
+    await expect(page.getByText("Unverified Build")).toBeHidden();
+    await expect(page.getByText("Unavailable")).toBeHidden();
   });
 
   test("Response success", async ({ page }) => {
