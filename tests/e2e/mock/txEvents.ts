@@ -9326,3 +9326,63 @@ export const TX_EVENTS_MOCK_SPOOFED_NATIVE = (() => {
 
   return mock;
 })();
+
+// A native token transaction that moves tokens in three different ways: a
+// transfer, a mint (the issuer sends) and a burn (someone sends to the issuer).
+// Since CAP-67 the Stellar Asset Contract emits the event that matches what
+// actually happened, so all three show up in the token summary.
+export const TX_EVENTS_MOCK_MINT_BURN = (() => {
+  const mock = structuredClone(TX_EVENTS_MOCK_SAC);
+  const nativeSac =
+    "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA";
+  const issuer =
+    "GBJXZPTSL4OMWZOELUALE74KQEVBE46M2VTS4JFNOY7YAREXNAVRG7YU";
+  const recipient =
+    "CA6PUJLBYKZKUEKLZJMKBZLEKP2OTHANDEOWSFF44FTSYLKQPIICCJBE";
+
+  const event = (topics: any[], amount: string) => ({
+    ext: "v0",
+    contract_id: nativeSac,
+    type: "contract",
+    body: {
+      v0: {
+        topics,
+        data: {
+          i128: amount,
+        },
+      },
+    },
+  });
+
+  mock.result.events.contractEventsJson = [
+    [
+      event(
+        [
+          { symbol: "transfer" },
+          { address: issuer },
+          { address: recipient },
+          { string: "native" },
+        ],
+        "14929358",
+      ),
+      event(
+        [
+          { symbol: "mint" },
+          { address: recipient },
+          { string: "native" },
+        ],
+        "100000000",
+      ),
+      event(
+        [
+          { symbol: "burn" },
+          { address: issuer },
+          { string: "native" },
+        ],
+        "50000000",
+      ),
+    ],
+  ];
+
+  return mock;
+})();
