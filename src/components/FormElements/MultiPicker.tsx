@@ -73,7 +73,11 @@ export const MultiPicker = ({
       <>
         {value.length
           ? value.map((singleVal: string, index: number) => {
-              const errorMessage = singleVal ? validate(singleVal) : false;
+              // The index and all the values let a validator check the value
+              // against the other ones, for example to spot a duplicate.
+              const errorMessage = singleVal
+                ? validate(singleVal, index, value)
+                : false;
 
               return (
                 <div className="MultiPicker__input" key={`${id}-${index}`}>
