@@ -298,7 +298,7 @@ export default function ContractExplorer() {
       <PageHeader heading="Contract explorer" />
       <PageCard>
         {!network.rpcUrl ? (
-          <Notification variant="warning" title="Attention">
+          <Notification variant="warning" title="RPC URL required">
             RPC URL is required to view contract information. You can add it in
             the network settings in the upper right corner.
           </Notification>

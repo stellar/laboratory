@@ -12,12 +12,14 @@ type SourceAccountPickerProps = {
   value: string;
   error: string | undefined;
   onChange: (val: string) => void;
+  disabled?: boolean;
 };
 
 export const SourceAccountPicker = ({
   value,
   error,
   onChange,
+  disabled,
 }: SourceAccountPickerProps) => {
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
 
@@ -35,8 +37,10 @@ export const SourceAccountPicker = ({
           <AddressSelector.Button
             mode="public"
             onClick={() => setIsSelectorOpen(!isSelectorOpen)}
+            disabled={disabled}
           />
         }
+        disabled={disabled}
         note={
           <>
             If you don’t have an account yet, you can create and fund a test net

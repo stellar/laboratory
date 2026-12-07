@@ -72,13 +72,11 @@ export const KnownAssetsList = () => {
         tableHeaders={[
           { id: "assetCode", value: "Asset code", isSortable: true },
           { id: "entity", value: getEntityLabel(), isSortable: true },
-          { id: "assetClass", value: "Asset class", isSortable: true },
           { id: "contract", value: "Contract ID", isSortable: false },
         ]}
         formatDataRow={(r: KnownAssetListRecord) => [
           { value: r.assetCode },
           { value: r.entity },
-          { value: r.assetClass || "—" },
           {
             value: (
               <Link
@@ -90,7 +88,7 @@ export const KnownAssetsList = () => {
             ),
           },
         ]}
-        cssGridTemplateColumns="1fr 1fr 1fr 1fr"
+        cssGridTemplateColumns="1fr 1fr 1fr"
         hideFirstLastPageNav={true}
         hidePageCount={true}
         onSortChange={(id, direction) => setSortState({ id, direction })}
