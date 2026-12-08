@@ -84,7 +84,7 @@ test.describe("Smart Contracts: Deploy Contract", () => {
     await expect(
       page.getByRole("button", { name: "Switch to mainnet" }),
     ).toBeVisible();
-    await expect(page.getByLabel("Source account")).toBeHidden();
+    await expect(page.getByLabel("Source account")).toBeDisabled();
   });
 
   test("Shows RPC URL required alert when no RPC URL is set", async ({
@@ -98,9 +98,9 @@ test.describe("Smart Contracts: Deploy Contract", () => {
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Set an RPC URL in the network settings to upload and deploy a contract.",
+        "RPC URL is required to upload and deploy a contract. You can add it in the network settings in the upper right corner.",
       ),
     ).toBeVisible();
-    await expect(page.getByLabel("Source account")).toBeHidden();
+    await expect(page.getByLabel("Source account")).toBeDisabled();
   });
 });

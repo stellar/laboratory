@@ -612,7 +612,6 @@ export type PopularContractListRecord = {
 export type KnownAssetListRecord = {
   assetCode: string;
   entity: string;
-  assetClass: string;
   contract: string;
 };
 

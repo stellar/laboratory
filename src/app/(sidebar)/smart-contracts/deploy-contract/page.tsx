@@ -564,7 +564,9 @@ export default function DeployContract() {
     return "";
   };
 
-  const renderContent = () => {
+  const isDisabled = network.id === "futurenet" || !network.rpcUrl;
+
+  const renderAlert = () => {
     if (network.id === "futurenet") {
       return (
         <div>
@@ -587,15 +589,22 @@ export default function DeployContract() {
     if (!network.rpcUrl) {
       return (
         <Notification variant="warning" title="RPC URL required">
-          Set an RPC URL in the network settings to upload and deploy a
-          contract.
+          RPC URL is required to upload and deploy a contract. You can add it in
+          the network settings in the upper right corner.
         </Notification>
       );
     }
 
+    return null;
+  };
+
+  const renderContent = () => {
     return (
       <>
+        {renderAlert()}
+
         <SourceAccountPicker
+          disabled={isDisabled}
           value={sourceAccount}
           error={sourceAccountError}
           onChange={(value: string) => {
@@ -628,6 +637,7 @@ export default function DeployContract() {
                     onChange={handleFileChange}
                     acceptedExtension={["wasm"]}
                     isDisabled={
+                      isDisabled ||
                       !sourceAccount ||
                       isSubmitUploadTxSuccess ||
                       isRpcWasmBinarySuccess

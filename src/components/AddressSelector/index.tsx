@@ -33,6 +33,7 @@ type AddressOptionGroup = {
 type ButtonProps = {
   mode: AddressMode;
   onClick: () => void;
+  disabled?: boolean;
 };
 
 type DropdownProps = {
@@ -62,7 +63,11 @@ const getTitle = ({ mode }: { mode: AddressMode }) => {
   }
 };
 
-const AddressSelectorButton = ({ mode, onClick }: ButtonProps): JSX.Element => {
+const AddressSelectorButton = ({
+  mode,
+  onClick,
+  disabled,
+}: ButtonProps): JSX.Element => {
   const { walletKit, network } = useStore();
   const { publicKey: walletKitPubKey } = walletKit || {};
 
@@ -96,7 +101,12 @@ const AddressSelectorButton = ({ mode, onClick }: ButtonProps): JSX.Element => {
   // Public Address mode with only wallet - show direct button
   if (mode === "public" && !hasKeypairs && !hasContracts && hasWallet) {
     return (
-      <InputSideElement variant="button" onClick={onClick} placement="right">
+      <InputSideElement
+        variant="button"
+        onClick={onClick}
+        disabled={disabled}
+        placement="right"
+      >
         Get connected wallet address
       </InputSideElement>
     );
@@ -106,6 +116,7 @@ const AddressSelectorButton = ({ mode, onClick }: ButtonProps): JSX.Element => {
     <InputSideElement
       variant="button"
       onClick={onClick}
+      disabled={disabled}
       placement="right"
       icon={<Icon.ChevronDown />}
     >
