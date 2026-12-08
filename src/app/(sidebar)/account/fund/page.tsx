@@ -136,7 +136,6 @@ export default function FundAccount() {
 
   const {
     mutate: submitTx,
-    isSuccess: isSubmitSuccess,
     error: submitError,
     isPending: isSubmitPending,
     reset: resetSubmitTx,
@@ -253,32 +252,31 @@ export default function FundAccount() {
     }
   }, [submitError]);
 
-  useEffect(() => {
-    if (isSubmitSuccess) {
-      trackEvent(TrackingEvent.ACCOUNT_FUND_ADD_TRUSTLINE_SUCCESS, {
-        asset: getCurrentAsset().assetCode,
-      });
-      resetAddTrustlineQuery();
-      resetSubmitTx();
-      fetchAccountInfo();
-      setSignedTx(null);
-      setActiveToken("");
+  /**
+   * Runs once when the trustline transaction is submitted: tracks it, resets
+   * the trustline flow, reloads the account, and shows a notification.
+   * Called from `submitTx`’s `onSuccess`, so it sees the asset and account
+   * that were submitted.
+   */
+  const handleSubmitSuccess = () => {
+    const assetCode = getCurrentAsset().assetCode;
 
-      const assetCode = getCurrentAsset().assetCode;
+    trackEvent(TrackingEvent.ACCOUNT_FUND_ADD_TRUSTLINE_SUCCESS, {
+      asset: assetCode,
+    });
+    resetAddTrustlineQuery();
+    resetSubmitTx();
+    fetchAccountInfo();
+    setSignedTx(null);
+    setActiveToken("");
 
-      addFloatNotification({
-        id: `fund-account-success-${assetCode}`,
-        type: "success",
-        title: "Trustline added",
-        description: `${assetCode} trustline has been successfully added to ${shortenStellarAddress(inputPublicKey)} on ${network.label}.`,
-      });
-    }
-  }, [
-    fetchAccountInfo,
-    isSubmitSuccess,
-    resetAddTrustlineQuery,
-    resetSubmitTx,
-  ]);
+    addFloatNotification({
+      id: `fund-account-success-${assetCode}`,
+      type: "success",
+      title: "Trustline added",
+      description: `${assetCode} trustline has been successfully added to ${shortenStellarAddress(inputPublicKey)} on ${network.label}.`,
+    });
+  };
 
   if (network.id === "mainnet") {
     return <SwitchNetwork />;
@@ -616,12 +614,15 @@ export default function FundAccount() {
                       variant="secondary"
                       onClick={() => {
                         if (signedTx) {
-                          submitTx({
-                            horizonUrl: network.horizonUrl,
-                            transactionXdr: signedTx,
-                            networkPassphrase: network.passphrase,
-                            headers: getNetworkHeaders(network, "horizon"),
-                          });
+                          submitTx(
+                            {
+                              horizonUrl: network.horizonUrl,
+                              transactionXdr: signedTx,
+                              networkPassphrase: network.passphrase,
+                              headers: getNetworkHeaders(network, "horizon"),
+                            },
+                            { onSuccess: handleSubmitSuccess },
+                          );
                         }
                       }}
                       disabled={!signedTx}
