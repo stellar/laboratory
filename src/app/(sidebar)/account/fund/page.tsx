@@ -35,6 +35,10 @@ import { InputSideElement } from "@/components/InputSideElement";
 import { SignTransactionXdr } from "@/components/SignTransactionXdr";
 
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import {
+  getFriendbotErrorCode,
+  getSubmitHorizonErrorCode,
+} from "@/metrics/errorCodes";
 
 import { SwitchNetwork } from "./components/SwitchNetwork";
 
@@ -231,8 +235,29 @@ export default function FundAccount() {
     }
   }, [fetchAccountInfo, inputPublicKey, isFetchInfoEnabled]);
 
+  // Track trustline errors. Each failure is a new error object.
+  useEffect(() => {
+    if (addTrustlineError) {
+      trackEvent(TrackingEvent.ACCOUNT_FUND_ADD_TRUSTLINE_ERROR, {
+        step: "build",
+      });
+    }
+  }, [addTrustlineError]);
+
+  useEffect(() => {
+    if (submitError) {
+      trackEvent(TrackingEvent.ACCOUNT_FUND_ADD_TRUSTLINE_ERROR, {
+        step: "submit",
+        errorCode: getSubmitHorizonErrorCode(submitError),
+      });
+    }
+  }, [submitError]);
+
   useEffect(() => {
     if (isSubmitSuccess) {
+      trackEvent(TrackingEvent.ACCOUNT_FUND_ADD_TRUSTLINE_SUCCESS, {
+        asset: getCurrentAsset().assetCode,
+      });
       resetAddTrustlineQuery();
       resetSubmitTx();
       fetchAccountInfo();
@@ -283,8 +308,16 @@ export default function FundAccount() {
     setActiveToken(id);
 
     if (id === "xlm") {
-      fetchFriendBot();
       trackEvent(TrackingEvent.ACCOUNT_FUND_FUND_ACCOUNT);
+      fetchFriendBot().then(({ isSuccess, error }) => {
+        if (isSuccess) {
+          trackEvent(TrackingEvent.ACCOUNT_FUND_FUND_ACCOUNT_SUCCESS);
+        } else if (error) {
+          trackEvent(TrackingEvent.ACCOUNT_FUND_FUND_ACCOUNT_ERROR, {
+            errorCode: getFriendbotErrorCode(error),
+          });
+        }
+      });
     } else {
       openUrl("https://faucet.circle.com/");
     }

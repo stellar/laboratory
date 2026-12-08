@@ -92,7 +92,6 @@ export const trackEvent = (type: TrackingEvent, properties?: AnyObject) => {
 export enum TrackingEvent {
   // Global
   PAGE_VIEW = "page view",
-  MAIN_NAV_CLICKED = "main nav clicked",
   MOBILE_NAV_CLICKED = "mobile nav clicked",
   SUBNAV_CLICKED = "subnav clicked",
   NETWORK_SWITCH = "network: switch",
@@ -102,11 +101,8 @@ export enum TrackingEvent {
   HOME_TOP_BTN = "home: top btn",
   HOME_START_BUILDING = "home: start building",
   HOME_EXPLORE = "home: explore & inspect",
-  HOME_SLIDER_CARD = "home: slider card",
-  HOME_SLIDER_DETAILS_BTN = "home: slider details btn",
   HOME_TUTORIAL = "home: tutorial",
   HOME_NETWORKS_BTN = "home: networks btn",
-  HOME_RESOURCES_BTN = "home: resources btn",
   // XDR
   XDR_TO_JSON_SUCCESS = "xdr: to json: success",
   XDR_TO_JSON_STREAM_SUCCESS = "xdr: to json stream: success",
@@ -122,16 +118,21 @@ export enum TrackingEvent {
   // Account
   ACCOUNT_CREATE_GENERATE_KEYPAIR = "account: create: generate keypair",
   ACCOUNT_CREATE_FUND_ACCOUNT = "account: create: fund account",
+  ACCOUNT_CREATE_FUND_ACCOUNT_SUCCESS = "account: create: fund account: success",
+  ACCOUNT_CREATE_FUND_ACCOUNT_ERROR = "account: create: fund account: error",
   ACCOUNT_CREATE_SAVE = "account: create: save account",
   ACCOUNT_SAVED_ADD_MANUALLY = "account: saved: add manually",
   ACCOUNT_FUND_FUND_ACCOUNT = "account: fund: fund account",
+  ACCOUNT_FUND_FUND_ACCOUNT_SUCCESS = "account: fund: fund account: success",
+  ACCOUNT_FUND_FUND_ACCOUNT_ERROR = "account: fund: fund account: error",
+  ACCOUNT_FUND_ADD_TRUSTLINE_SUCCESS = "account: fund: add trustline: success",
+  ACCOUNT_FUND_ADD_TRUSTLINE_ERROR = "account: fund: add trustline: error",
   ACCOUNT_FUND_FILL = "account: fund: fill generated key",
   ACCOUNT_MUXED_CREATE = "account: muxed: create",
   ACCOUNT_MUXED_PARSE = "account: muxed: parse",
   // Transactions - build
   TRANSACTION_BUILD_ADD_OPERATION = "transaction: build: add operation",
   TRANSACTION_BUILD_SAVE = "transaction: build: save",
-  TRANSACTION_BUILD_CLEAR_PARAMS = "transaction: build: clear params",
   TRANSACTION_BUILD_OPERATIONS_OP_TYPE = "transaction: build: operations: operation type",
   TRANSACTION_BUILD_OPERATIONS_CLEAR = "transaction: build: operations: clear",
   TRANSACTION_BUILD_OPERATIONS_ACTION_DUPLICATE = "transaction: build: operations: action: duplicate",
@@ -144,13 +145,7 @@ export enum TrackingEvent {
   TRANSACTION_IMPORT_XDR_PASTE = "transaction: import: xdr paste",
   TRANSACTION_IMPORT_XDR_VALID = "transaction: import: xdr valid",
   TRANSACTION_IMPORT_XDR_INVALID = "transaction: import: xdr invalid",
-  TRANSACTION_IMPORT_NEXT_SIMULATE = "transaction: import: next simulate",
-  TRANSACTION_IMPORT_NEXT_SIGN = "transaction: import: next sign",
-  TRANSACTION_IMPORT_NEXT_SUBMIT = "transaction: import: next submit",
   // Transactions - sign
-  TRANSACTION_SIGN_IMPORT_SUCCESS = "transaction: sign: import: success",
-  TRANSACTION_SIGN_IMPORT_ERROR = "transaction: sign: import: error",
-  TRANSACTION_SIGN_CLEAR = "transaction: sign: clear",
   TRANSACTION_SIGN_SECRET_KEY_SUCCESS = "transaction: sign: secret key: success",
   TRANSACTION_SIGN_SECRET_KEY_ERROR = "transaction: sign: secret key: error",
   TRANSACTION_SIGN_HARDWARE_SUCCESS = "transaction: sign: hardware: success",
@@ -158,12 +153,10 @@ export enum TrackingEvent {
   TRANSACTION_SIGN_SIGNATURE_SUCCESS = "transaction: sign: signature: success",
   TRANSACTION_SIGN_SIGNATURE_ERROR = "transaction: sign: signature: error",
   TRANSACTION_SIGN_WALLET = "transaction: sign: wallet",
-  TRANSACTION_SIGN_SUBMIT_IN_TX_SUBMITTER = "transaction: sign: submit in transaction submitter",
-  TRANSACTION_SIGN_SIMULATE = "transaction: sign: simulate",
-  TRANSACTION_SIGN_VIEW_IN_XDR = "transaction: sign: view in xdr",
-  TRANSACTION_SIGN_FEE_BUMP = "transaction: sign: fee bump",
   // Transactions - simulate
   TRANSACTION_SIMULATE = "transaction: simulate",
+  TRANSACTION_SIMULATE_SUCCESS = "transaction: simulate: success",
+  TRANSACTION_SIMULATE_ERROR = "transaction: simulate: error",
   // Transactions - Soroban auth
   SOROBAN_AUTH_ENTRIES_DETECTED = "soroban auth: entries detected",
   SOROBAN_AUTH_CARD_EXPAND = "soroban auth: card expand",
@@ -187,9 +180,7 @@ export enum TrackingEvent {
   TRANSACTION_SUBMIT_SIMULATE = "transaction: submit: simulate",
   TRANSACTION_SUBMIT_SAVE = "transaction: submit: save",
   // Transactions - fee bump
-  TRANSACTION_FEE_BUMP_SIGN_IN_TX_SIGNER = "transaction: fee bump: sign in transaction signer",
   TRANSACTION_FEE_BUMP_VIEW_XDR = "transaction: fee bump: view xdr",
-  TRANSACTION_FEE_BUMP_CLEAR = "transaction: fee bump: clear",
   // Transactions - saved
   TRANSACTION_SAVED_VIEW_SUBMITTER = "transaction: saved: view in submitter",
   TRANSACTION_SAVED_VIEW_BUILDER = "transaction: saved: view in builder",
@@ -199,7 +190,8 @@ export enum TrackingEvent {
   TRANSACTION_CLI_SIGN = "transaction: cli: sign",
   // Endpoints
   ENDPOINTS_SUBMIT = "endpoints: submit",
-  ENDPOINTS_COPY = "endpoints: horizon: copy",
+  ENDPOINTS_SUBMIT_SUCCESS = "endpoints: submit: success",
+  ENDPOINTS_SUBMIT_ERROR = "endpoints: submit: error",
   ENDPOINTS_SAVE = "endpoints: horizon: save",
   // Endpoints - saved
   ENDPOINTS_SAVED_TAB = "endpoints: saved: tab",
@@ -223,6 +215,24 @@ export enum TrackingEvent {
   SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SUBMIT = "smart contracts: explorer: invoke contract: submit",
   SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SUBMIT_SUCCESS = "smart contracts: explorer: invoke contract: submit: success",
   SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SUBMIT_ERROR = "smart contracts: explorer: invoke contract: submit: error",
+  // Smart Contracts - Deploy Contract
+  DEPLOY_CONTRACT_UPLOAD_BUILD = "smart contracts: deploy: upload: build",
+  DEPLOY_CONTRACT_UPLOAD_BUILD_ERROR = "smart contracts: deploy: upload: build: error",
+  DEPLOY_CONTRACT_UPLOAD_SUBMIT_SUCCESS = "smart contracts: deploy: upload: submit: success",
+  DEPLOY_CONTRACT_UPLOAD_SUBMIT_ERROR = "smart contracts: deploy: upload: submit: error",
+  DEPLOY_CONTRACT_WASM_ALREADY_UPLOADED = "smart contracts: deploy: wasm already uploaded",
+  DEPLOY_CONTRACT_CONSTRUCTOR_ERROR = "smart contracts: deploy: constructor schema: error",
+  DEPLOY_CONTRACT_BUILD = "smart contracts: deploy: build",
+  DEPLOY_CONTRACT_BUILD_ERROR = "smart contracts: deploy: build: error",
+  DEPLOY_CONTRACT_BUILD_SUBMIT_SUCCESS = "smart contracts: deploy: build: submit: success",
+  DEPLOY_CONTRACT_BUILD_SUBMIT_ERROR = "smart contracts: deploy: build: submit: error",
+  DEPLOY_CONTRACT_VIEW_IN_EXPLORER = "smart contracts: deploy: view in contract explorer",
+  // Sign message
+  SIGN_MESSAGE_TAB = "sign message: tab",
+  SIGN_MESSAGE_SIGN_SUCCESS = "sign message: sign: success",
+  SIGN_MESSAGE_SIGN_ERROR = "sign message: sign: error",
+  SIGN_MESSAGE_VERIFY_VALID = "sign message: verify: valid",
+  SIGN_MESSAGE_VERIFY_INVALID = "sign message: verify: invalid",
   // Code Editor
   CODE_EDITOR_FULL_SCREEN_MODE = "code editor: full screen mode",
   // Transaction Dashboard

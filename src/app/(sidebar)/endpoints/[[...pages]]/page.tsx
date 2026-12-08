@@ -50,6 +50,7 @@ import { useScrollIntoView } from "@/hooks/useScrollIntoView";
 import { useCodeWrappedSetting } from "@/hooks/useCodeWrappedSetting";
 
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import { getEndpointErrorCode } from "@/metrics/errorCodes";
 import {
   AnyObject,
   AssetObject,
@@ -636,11 +637,24 @@ export default function Endpoints() {
 
     delayedAction({
       action: () => {
-        refetch();
-
-        trackEvent(TrackingEvent.ENDPOINTS_SUBMIT, {
+        const trackingProps = {
           endpoint: isRpcEndpoint ? "rpc" : "horizon",
           route: page?.route,
+        };
+
+        trackEvent(TrackingEvent.ENDPOINTS_SUBMIT, trackingProps);
+
+        refetch().then((result) => {
+          const errorCode = getEndpointErrorCode(result.data, result.error);
+
+          if (errorCode) {
+            trackEvent(TrackingEvent.ENDPOINTS_SUBMIT_ERROR, {
+              ...trackingProps,
+              errorCode,
+            });
+          } else if (result.isSuccess) {
+            trackEvent(TrackingEvent.ENDPOINTS_SUBMIT_SUCCESS, trackingProps);
+          }
         });
       },
       delay,

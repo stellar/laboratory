@@ -1,6 +1,6 @@
 module.exports = {
   preset: "ts-jest",
-  roots: ["."],
+  roots:  ["<rootDir>/tests"] ,
   collectCoverageFrom: ["src/**/*.ts"],
   testEnvironment: "node",
   transform: {

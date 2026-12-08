@@ -23,6 +23,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { SaveToLocalStorageModal } from "@/components/SaveToLocalStorageModal";
 
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import { getFriendbotErrorCode } from "@/metrics/errorCodes";
 
 import "../styles.scss";
 
@@ -150,8 +151,19 @@ export default function CreateAccount() {
                   isLoading={isLoading || isFetching}
                   onClick={() => {
                     resetQuery();
-                    refetch();
                     trackEvent(TrackingEvent.ACCOUNT_CREATE_FUND_ACCOUNT);
+                    refetch().then((result) => {
+                      if (result.isSuccess) {
+                        trackEvent(
+                          TrackingEvent.ACCOUNT_CREATE_FUND_ACCOUNT_SUCCESS,
+                        );
+                      } else if (result.error) {
+                        trackEvent(
+                          TrackingEvent.ACCOUNT_CREATE_FUND_ACCOUNT_ERROR,
+                          { errorCode: getFriendbotErrorCode(result.error) },
+                        );
+                      }
+                    });
                   }}
                   data-testid="fundAccount-button"
                 >
