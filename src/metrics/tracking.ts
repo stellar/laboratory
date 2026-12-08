@@ -207,6 +207,8 @@ export enum TrackingEvent {
   SMART_CONTRACTS_EXPLORER_STORAGE_LOADED = "smart contracts: explorer: storage: loaded",
   SMART_CONTRACTS_EXPLORER_STORAGE_ERROR = "smart contracts: explorer: storage: error",
   SMART_CONTRACTS_EXPLORER_STORAGE_RESTORE = "smart contracts: explorer: storage: restore",
+  SMART_CONTRACTS_EXPLORER_STORAGE_SORT = "smart contracts: explorer: storage: sort",
+  SMART_CONTRACTS_EXPLORER_STORAGE_PAGE = "smart contracts: explorer: storage: page",
   // Smart Contracts - Invoke Contract
   SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SELECTED_XDR_FORMAT = "smart contracts: explorer: invoke contract: simulate: xdr format selected",
   SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SIMULATE = "smart contracts: explorer: invoke contract: simulate",

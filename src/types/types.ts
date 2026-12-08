@@ -649,6 +649,9 @@ export type ContractListTabId = "defi" | "known-assets" | "recent";
 // =============================================================================
 export type SortDirection = "default" | "asc" | "desc";
 
+/** Which pagination control moved a DataTable to another page. */
+export type DataTablePageNav = "first" | "prev" | "next" | "last";
+
 export type DataTableHeader = {
   id: string;
   value: string;

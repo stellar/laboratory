@@ -32,6 +32,7 @@ import {
   ContractStorageProcessedItem,
   DataTableCell,
   DataTableHeader,
+  DataTablePageNav,
   SortDirection,
 } from "@/types/types";
 
@@ -61,6 +62,11 @@ type DataTableProps<T> = {
   isExternalUpdating?: boolean;
   externalSort?: (sortDirection: SortDirection) => void;
   onSortChange?: (sortById: string, sortByDir: SortDirection) => void;
+  /**
+   * Called when the table moves to another page by itself (client-side
+   * pagination). Not called for buttons that `pageNavConfig` handles.
+   */
+  onPageChange?: (page: number, nav: DataTablePageNav) => void;
 };
 
 export const DataTable = <T extends AnyObject>({
@@ -81,6 +87,7 @@ export const DataTable = <T extends AnyObject>({
   pageSize = 20,
   emptyMessage,
   onSortChange,
+  onPageChange,
 }: DataTableProps<T>) => {
   // Data
   const [processedData, setProcessedData] = useState<
@@ -196,6 +203,16 @@ export const DataTable = <T extends AnyObject>({
     } else {
       setVisibleFilters(headerId);
     }
+  };
+
+  /**
+   * Moves to a page with client-side pagination and reports the move.
+   * @param page - The page to show (1-based)
+   * @param nav - The control that moved the table
+   */
+  const goToPage = (page: number, nav: DataTablePageNav) => {
+    setCurrentPage(page);
+    onPageChange?.(page, nav);
   };
 
   const paginateData = (data: DataTableCell[][]): DataTableCell[][] => {
@@ -527,7 +544,7 @@ export const DataTable = <T extends AnyObject>({
               variant="tertiary"
               size="sm"
               onClick={() => {
-                setCurrentPage(1);
+                goToPage(1, "first");
               }}
               disabled={currentPage === 1}
             >
@@ -544,7 +561,7 @@ export const DataTable = <T extends AnyObject>({
               if (pageNavConfig?.prev.onClick) {
                 pageNavConfig.prev.onClick();
               } else {
-                setCurrentPage(currentPage - 1);
+                goToPage(currentPage - 1, "prev");
               }
             }}
             disabled={
@@ -570,7 +587,7 @@ export const DataTable = <T extends AnyObject>({
               if (pageNavConfig?.next.onClick) {
                 pageNavConfig.next.onClick();
               } else {
-                setCurrentPage(currentPage + 1);
+                goToPage(currentPage + 1, "next");
               }
             }}
             disabled={
@@ -588,7 +605,7 @@ export const DataTable = <T extends AnyObject>({
               variant="tertiary"
               size="sm"
               onClick={() => {
-                setCurrentPage(totalPageCount);
+                goToPage(totalPageCount, "last");
               }}
               disabled={currentPage === totalPageCount}
             >
