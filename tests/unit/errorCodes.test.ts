@@ -126,14 +126,17 @@ describe("getSubmitHorizonErrorCode", () => {
 });
 
 describe("getFriendbotErrorCode", () => {
-  it.each(["no horizon", "unreachable", "already funded", "failed"] as const)(
-    "returns the %s code",
-    (code) => {
-      expect(getFriendbotErrorCode(new FriendbotError(code, "message"))).toBe(
-        code,
-      );
-    },
-  );
+  it.each([
+    "no rpc",
+    "no friendbot url",
+    "unreachable",
+    "already funded",
+    "failed",
+  ] as const)("returns the %s code", (code) => {
+    expect(getFriendbotErrorCode(new FriendbotError(code, "message"))).toBe(
+      code,
+    );
+  });
 
   it("ignores the message text", () => {
     expect(

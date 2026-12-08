@@ -38,8 +38,8 @@ export default function CreateAccount() {
 
   const queryClient = useQueryClient();
   const IS_TESTING_NETWORK = useIsTestingNetwork();
-  const IS_CUSTOM_NETWORK_WITH_HORIZON =
-    network.id === "custom" && network.horizonUrl;
+  const IS_CUSTOM_NETWORK_WITH_RPC =
+    network.id === "custom" && network.rpcUrl;
 
   const resetQuery = useCallback(
     () =>
@@ -59,7 +59,7 @@ export default function CreateAccount() {
       network,
       publicKey: account.publicKey!,
       key: { type: "create" },
-      headers: getNetworkHeaders(network, "horizon"),
+      headers: getNetworkHeaders(network, "rpc"),
     });
 
   useEffect(() => {
@@ -143,7 +143,7 @@ export default function CreateAccount() {
             </Box>
 
             <>
-              {IS_TESTING_NETWORK || IS_CUSTOM_NETWORK_WITH_HORIZON ? (
+              {IS_TESTING_NETWORK || IS_CUSTOM_NETWORK_WITH_RPC ? (
                 <Button
                   size="md"
                   disabled={!account.publicKey || isLoading}

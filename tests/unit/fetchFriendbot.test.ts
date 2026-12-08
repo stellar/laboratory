@@ -1,3 +1,5 @@
+import { rpc as StellarRpc } from "@stellar/stellar-sdk";
+
 import { fetchFriendbot, FriendbotError } from "@/query/useFriendBot";
 import { Network } from "@/types/types";
 
@@ -19,6 +21,11 @@ const CUSTOM: Network = {
   passphrase: "Standalone Network ; February 2017",
 };
 
+const FUNDED_TX = {
+  status: "SUCCESS",
+  txHash: "abc",
+} as unknown as StellarRpc.Api.GetSuccessfulTransactionResponse;
+
 /** Calls `fetchFriendbot` and returns what it throws */
 const getError = async (network: Network) => {
   try {
@@ -30,106 +37,68 @@ const getError = async (network: Network) => {
   throw new Error("Expected fetchFriendbot to throw");
 };
 
-const mockFetch = (impl: () => Promise<Response>) => {
-  global.fetch = jest.fn(impl) as jest.Mock;
-};
-
-const jsonResponse = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status });
-
 describe("fetchFriendbot", () => {
-  const originalFetch = global.fetch;
+  let fundAddress: jest.SpyInstance;
 
-  afterEach(() => {
-    global.fetch = originalFetch;
+  beforeEach(() => {
+    fundAddress = jest
+      .spyOn(StellarRpc.Server.prototype, "fundAddress")
+      .mockResolvedValue(FUNDED_TX);
   });
 
-  it("returns the response on success", async () => {
-    mockFetch(async () => new Response("{}", { status: 200 }));
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
-    const response = await fetchFriendbot({
-      network: TESTNET,
-      publicKey: PUBLIC_KEY,
-      headers: {},
-    });
+  it("returns the funding transaction on success", async () => {
+    await expect(
+      fetchFriendbot({ network: TESTNET, publicKey: PUBLIC_KEY, headers: {} }),
+    ).resolves.toBe(FUNDED_TX);
 
-    expect(response.ok).toBe(true);
-    expect(global.fetch).toHaveBeenCalledWith(
-      `https://friendbot.stellar.org/?addr=${PUBLIC_KEY}`,
-      { headers: {} },
+    expect(fundAddress).toHaveBeenCalledWith(
+      PUBLIC_KEY,
+      "https://friendbot.stellar.org/",
     );
   });
 
-  it("uses Horizon for custom networks", async () => {
-    mockFetch(async () => new Response("{}", { status: 200 }));
-
+  it("lets RPC find the Friendbot URL for custom networks", async () => {
     await fetchFriendbot({
       network: CUSTOM,
       publicKey: PUBLIC_KEY,
       headers: {},
     });
 
-    expect(global.fetch).toHaveBeenCalledWith(
-      `http://localhost:8000/friendbot?addr=${PUBLIC_KEY}`,
-      { headers: {} },
-    );
+    expect(fundAddress).toHaveBeenCalledWith(PUBLIC_KEY, undefined);
   });
 
-  it("requires Horizon only for custom networks", async () => {
-    mockFetch(async () => new Response("{}", { status: 200 }));
-
-    await expect(
-      fetchFriendbot({
-        network: { ...TESTNET, horizonUrl: "" },
-        publicKey: PUBLIC_KEY,
-        headers: {},
-      }),
-    ).resolves.toBeDefined();
-
-    const error = await getError({ ...CUSTOM, horizonUrl: "" });
-
-    expect(error.code).toBe("no horizon");
-    expect(error.message).toBe("Please use a network that supports Horizon");
-  });
-
-  it("returns unreachable when the request fails", async () => {
-    mockFetch(async () => {
-      throw new TypeError("Failed to fetch");
-    });
-
-    const error = await getError(TESTNET);
+  it("requires RPC", async () => {
+    const error = await getError({ ...TESTNET, rpcUrl: "" });
 
     expect(error).toBeInstanceOf(FriendbotError);
-    expect(error.code).toBe("unreachable");
-    expect(error.message).toBe(
-      "Unable to reach Friendbot server at https://friendbot.stellar.org/",
-    );
+    expect(error.code).toBe("no rpc");
+    expect(error.message).toBe("Please use a network that supports RPC");
+    expect(fundAddress).not.toHaveBeenCalled();
   });
 
-  it("returns already funded for the current Friendbot detail", async () => {
-    mockFetch(async () =>
-      jsonResponse(400, {
-        status: 400,
-        detail: "account already funded to starting balance",
-      }),
-    );
+  it.each([
+    ["the request fails", new TypeError("Failed to fetch")],
+    ["the request times out", new Error("timeout of 30000ms exceeded")],
+  ])("returns unreachable when %s", async (_, thrown) => {
+    fundAddress.mockRejectedValue(thrown);
 
     const error = await getError(TESTNET);
 
-    expect(error.code).toBe("already funded");
-    // Keeps the message the fund page shows today
+    expect(error.code).toBe("unreachable");
     expect(error.message).toBe(
-      "Unable to fund GBPI...NL5F on the test network. Details: account already funded to starting balance",
+      `Unable to fund GBPI...NL5F on the test network. Details: ${thrown.message}`,
     );
   });
 
-  it("returns already funded for createAccountAlreadyExist", async () => {
-    mockFetch(async () =>
-      jsonResponse(400, {
-        status: 400,
-        detail: "op_already_exists (createAccountAlreadyExist)",
-      }),
-    );
+  it.each([
+    "account already funded to starting balance",
+    "op_already_exists (createAccountAlreadyExist)",
+  ])("returns already funded for %s", async (detail) => {
+    fundAddress.mockRejectedValue(new Error(detail));
 
     const error = await getError(TESTNET);
 
@@ -139,29 +108,33 @@ describe("fetchFriendbot", () => {
     );
   });
 
-  it("returns failed with the detail for other errors", async () => {
-    mockFetch(async () =>
-      jsonResponse(500, { status: 500, detail: "internal error" }),
+  it("returns no friendbot url when RPC doesn't return one", async () => {
+    fundAddress.mockRejectedValue(
+      new Error("No friendbot URL configured for current network"),
     );
 
-    const error = await getError(TESTNET);
+    const error = await getError(CUSTOM);
 
-    expect(error.code).toBe("failed");
+    expect(error.code).toBe("no friendbot url");
     expect(error.message).toBe(
-      "Unable to fund GBPI...NL5F on the test network. Details: internal error",
+      "Friendbot isn’t available on this network. The RPC server didn’t return a Friendbot URL.",
     );
   });
 
-  it("falls back to the HTTP status when the body isn't JSON", async () => {
-    mockFetch(
-      async () => new Response("<html>Bad Gateway</html>", { status: 502 }),
-    );
+  it.each([
+    ["an HTTP error", "Request failed with status code 502"],
+    [
+      "a failed funding transaction",
+      `Funding address ${PUBLIC_KEY} failed: transaction status FAILED`,
+    ],
+  ])("returns failed with the details for %s", async (_, message) => {
+    fundAddress.mockRejectedValue(new Error(message));
 
     const error = await getError(TESTNET);
 
     expect(error.code).toBe("failed");
     expect(error.message).toBe(
-      "Unable to fund GBPI...NL5F on the test network. Details: HTTP 502",
+      `Unable to fund GBPI...NL5F on the test network. Details: ${message}`,
     );
   });
 });

@@ -1,11 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
-import { EmptyObj, Network, NetworkHeaders } from "@/types/types";
+import { rpc as StellarRpc } from "@stellar/stellar-sdk";
 
-import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
+import { EmptyObj, Network, NetworkHeaders } from "@/types/types";
+import { getFriendbotErrorMessage } from "@/helpers/getFriendbotErrorMessage";
+
+/**
+ * Friendbot URLs for the preset test networks. Passing them to the SDK skips
+ * the extra RPC `getNetwork` call. Custom networks get their Friendbot URL from
+ * RPC `getNetwork`.
+ */
+const KNOWN_FRIENDBOT_URLS: Record<string, string> = {
+  testnet: "https://friendbot.stellar.org/",
+  futurenet: "https://friendbot-futurenet.stellar.org/",
+};
 
 /** Reason a Friendbot request failed */
 export type FriendbotErrorCode =
-  | "no horizon"
+  | "no rpc"
+  | "no friendbot url"
   | "unreachable"
   | "already funded"
   | "failed";
@@ -25,41 +37,51 @@ export class FriendbotError extends Error {
 }
 
 /**
- * Checks if a Friendbot error detail says the account already exists.
- * Friendbot reports this as "account already funded to starting balance";
- * older versions return a `createAccountAlreadyExist` result code.
+ * Gets the reason `rpc.Server.fundAddress()` failed.
  *
- * @param detail - `detail` from the Friendbot error response
- * @returns True if the account is already funded
+ * The SDK throws a plain `Error` in every case: a Friendbot 400 becomes
+ * `Error(detail)`, and a request that couldn't be made is rethrown as is.
+ *
+ * @param error - The error thrown by `fundAddress()`
+ * @returns The reason the funding failed
  */
-const isAlreadyFundedDetail = (detail: string) =>
-  detail.includes("createAccountAlreadyExist") ||
-  detail.includes("already funded");
+const getFundAddressErrorCode = (error: unknown): FriendbotErrorCode => {
+  const message = error instanceof Error ? error.message : "";
 
-/**
- * Gets the Friendbot URL for a network. Custom networks reach Friendbot
- * through Horizon; Testnet and Futurenet use the known Friendbot URLs.
- *
- * @param network - Selected network
- * @returns Friendbot base URL
- */
-const getFriendbotUrl = (network: Network | EmptyObj) => {
-  if (network.id === "custom") {
-    return `${network.horizonUrl}/friendbot`;
+  if (
+    message.includes("createAccountAlreadyExist") ||
+    message.toLowerCase().includes("already funded")
+  ) {
+    return "already funded";
   }
 
-  return network.id === "futurenet"
-    ? "https://friendbot-futurenet.stellar.org/"
-    : "https://friendbot.stellar.org/";
+  if (message.includes("No friendbot URL configured")) {
+    return "no friendbot url";
+  }
+
+  // `fetch` throws a TypeError when the request couldn't be made (network
+  // failure, CORS, bad URL), and the SDK turns a timeout into this message.
+  // Either Friendbot or the RPC server (`getNetwork`, `getTransaction`) can be
+  // the one that's unreachable.
+  if (
+    error instanceof TypeError ||
+    /^timeout of \d+ms exceeded$/.test(message)
+  ) {
+    return "unreachable";
+  }
+
+  return "failed";
 };
 
 /**
- * Asks Friendbot to fund an account.
+ * Funds an account (G...) or contract (C...) address with Friendbot, using
+ * the SDK's RPC `fundAddress()`. The SDK confirms the funding transaction with
+ * RPC `getTransaction`.
  *
  * @param params.network - Selected network
  * @param params.publicKey - Account or contract to fund
- * @param params.headers - Extra request headers
- * @returns Friendbot response
+ * @param params.headers - Extra RPC request headers
+ * @returns The funding transaction
  * @throws {FriendbotError} With a `code` that gives the reason
  */
 export const fetchFriendbot = async ({
@@ -70,57 +92,38 @@ export const fetchFriendbot = async ({
   network: Network | EmptyObj;
   publicKey: string;
   headers: NetworkHeaders;
-}): Promise<Response> => {
-  if (network.id === "custom" && !network.horizonUrl) {
+}): Promise<StellarRpc.Api.GetSuccessfulTransactionResponse> => {
+  if (!network.rpcUrl) {
     throw new FriendbotError(
-      "no horizon",
-      "Please use a network that supports Horizon",
+      "no rpc",
+      "Please use a network that supports RPC",
     );
   }
 
-  const url = getFriendbotUrl(network);
-  const unreachableError = new FriendbotError(
-    "unreachable",
-    `Unable to reach Friendbot server at ${url}`,
-  );
+  const knownFriendbotUrl = network.id
+    ? KNOWN_FRIENDBOT_URLS[network.id]
+    : undefined;
 
-  let response: Response;
+  const rpcServer = new StellarRpc.Server(network.rpcUrl, {
+    headers,
+    allowHttp: new URL(network.rpcUrl).hostname === "localhost",
+  });
 
   try {
-    response = await fetch(`${url}?addr=${publicKey}`, { headers });
-  } catch {
-    // `fetch` only throws when the request couldn't be made (network failure,
-    // CORS, bad URL)
-    throw unreachableError;
-  }
-
-  if (response.ok) {
-    return response;
-  }
-
-  // The error body is usually JSON (`{ status, detail }`), but a proxy or
-  // gateway can return HTML or nothing
-  const errorBody: { status?: number; detail?: string } | undefined =
-    await response.json().catch(() => undefined);
-  const detail = errorBody?.detail || `HTTP ${response.status}`;
-
-  if (errorBody?.status === 0) {
-    throw unreachableError;
-  }
-
-  if (detail.includes("createAccountAlreadyExist")) {
+    return await rpcServer.fundAddress(publicKey, knownFriendbotUrl);
+  } catch (e) {
     throw new FriendbotError(
-      "already funded",
-      `This account is already funded. Therefore, we are unable to fund ${shortenStellarAddress(publicKey)} on the test network.`,
+      getFundAddressErrorCode(e),
+      getFriendbotErrorMessage(e, publicKey),
     );
   }
-
-  throw new FriendbotError(
-    isAlreadyFundedDetail(detail) ? "already funded" : "failed",
-    `Unable to fund ${shortenStellarAddress(publicKey)} on the test network. Details: ${detail}`,
-  );
 };
 
+/**
+ * Funds an address with Friendbot. See `fetchFriendbot`.
+ *
+ * The query is disabled; call `refetch()` to fund.
+ */
 export const useFriendBot = ({
   network,
   publicKey,
