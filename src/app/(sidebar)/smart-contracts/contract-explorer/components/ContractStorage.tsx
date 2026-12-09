@@ -108,6 +108,9 @@ export const ContractStorage = ({
         ...(isBackendStorageFailed ? { fallback: "backend_error" } : {}),
       });
     }
+    // Fire once per load: only when isSuccess changes. Adding `data` would
+    // re-fire on every sort/page change (those have their own events).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, activeResult.isSuccess]);
 
   useEffect(() => {
