@@ -1,17 +1,12 @@
 import { Fragment } from "react";
-import { extractBaseAddress, StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
+import { StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
 import { parse, stringify } from "lossless-json";
 import { v4 as uuidv4 } from "uuid";
 
-import { SdsLink } from "@/components/SdsLink";
-import { STELLAR_EXPERT } from "@/constants/settings";
-
 import { useStore } from "@/store/useStore";
-import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
 import * as StellarXdr from "@/helpers/StellarXdr";
-import { getStellarExpertNetwork } from "@/helpers/getStellarExpertNetwork";
-import { buildContractExplorerHref } from "@/helpers/buildContractExplorerHref";
-import { getContractIdError } from "@/validate/methods/getContractIdError";
+import { isContractAddress } from "@/helpers/getStellarAddressLink";
+import { renderStellarAddress } from "@/helpers/renderStellarAddress";
 
 import { AnyObject } from "@/types/types";
 
@@ -59,33 +54,8 @@ export const ScValPrettyJson = ({
     }
   };
 
-  const renderAddress = (value: string) => {
-    const seNetwork = getStellarExpertNetwork(network.id);
-    // A muxed contract (W...) links to its base contract (C...)
-    const isMuxedContract = StrKey.isValidMuxedContract(value);
-    const isContract = isMuxedContract || !getContractIdError(value);
-
-    if (seNetwork) {
-      const params = isContract
-        ? {
-            href: buildContractExplorerHref(
-              isMuxedContract ? extractBaseAddress(value) : value,
-            ),
-            target: "_blank",
-          }
-        : {
-            href: `${STELLAR_EXPERT}/${seNetwork}/account/${value}`,
-          };
-
-      return (
-        <SdsLink {...params} variant="secondary" isUnderline title={value}>
-          {shortenStellarAddress(value)}
-        </SdsLink>
-      );
-    }
-
-    return shortenStellarAddress(value);
-  };
+  const renderAddress = (value: string) =>
+    renderStellarAddress({ value, networkId: network.id });
 
   const renderPrimitive = ({
     value,
@@ -468,7 +438,7 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
       if (
         StrKey.isValidEd25519PublicKey(val) ||
         StrKey.isValidMed25519PublicKey(val) ||
-        StrKey.isValidContract(val)
+        isContractAddress(val)
       ) {
         return "address";
       }
@@ -495,29 +465,8 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
     return "unknown";
   };
 
-  const renderAddress = (val: string) => {
-    const seNetwork = getStellarExpertNetwork(network.id);
-    const isContract = !getContractIdError(val);
-
-    if (seNetwork) {
-      const params = isContract
-        ? {
-            href: buildContractExplorerHref(val),
-            target: "_blank",
-          }
-        : {
-            href: `${STELLAR_EXPERT}/${seNetwork}/account/${val}`,
-          };
-
-      return (
-        <SdsLink {...params} variant="secondary" isUnderline title={val}>
-          {shortenStellarAddress(val)}
-        </SdsLink>
-      );
-    }
-
-    return shortenStellarAddress(val);
-  };
+  const renderAddress = (val: string) =>
+    renderStellarAddress({ value: val, networkId: network.id });
 
   const renderAssetObject = (asset: any, hasComma: boolean = false) => {
     if (asset?.credit_alphanum4 || asset?.credit_alphanum12) {
