@@ -18,7 +18,7 @@ import {
   ProcessedEvent,
 } from "@/helpers/formatDiagnosticEvents";
 import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
-import { getStellarExpertNetwork } from "@/helpers/getStellarExpertNetwork";
+import { getAddressLink } from "@/helpers/getAddressLink";
 import { buildContractExplorerHref } from "@/helpers/buildContractExplorerHref";
 import { truncateParams } from "@/helpers/callStackTrace/truncateParams";
 import { hasEllipsisAnywhere } from "@/helpers/callStackTrace/hasEllipsisAnywhere";
@@ -26,9 +26,7 @@ import { toErrorMapData } from "@/helpers/callStackTrace/toErrorMapData";
 import { isAsset } from "@/helpers/callStackTrace/isAsset";
 import { renderAssetString } from "@/helpers/callStackTrace/renderAssetString";
 
-import { getContractIdError } from "@/validate/methods/getContractIdError";
 import { useStore } from "@/store/useStore";
-import { STELLAR_EXPERT } from "@/constants/settings";
 
 import { AnyObject, NetworkType } from "@/types/types";
 
@@ -408,20 +406,17 @@ const AddressItem = ({
   value: any;
   networkId: NetworkType;
 }) => {
-  const seNetwork = getStellarExpertNetwork(networkId);
-  const isContract = !getContractIdError(value);
+  const link = getAddressLink(value, networkId);
 
   let linkEl: string | JSX.Element;
 
   // Stellar account on Futurnet or Custom network
-  if (!isContract && !seNetwork) {
+  if (!link) {
     linkEl = shortenStellarAddress(value);
   } else {
     const props = {
-      href: isContract
-        ? buildContractExplorerHref(value)
-        : `${STELLAR_EXPERT}/${seNetwork}/account/${value}`,
-      ...(isContract ? { target: "_blank" } : {}),
+      href: link.href,
+      ...(link.isContract ? { target: "_blank" } : {}),
     };
 
     linkEl = (

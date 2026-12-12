@@ -1,17 +1,14 @@
 import { Fragment } from "react";
-import { extractBaseAddress, StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
+import { StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
 import { parse, stringify } from "lossless-json";
 import { v4 as uuidv4 } from "uuid";
 
 import { SdsLink } from "@/components/SdsLink";
-import { STELLAR_EXPERT } from "@/constants/settings";
 
 import { useStore } from "@/store/useStore";
 import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
+import { getAddressLink } from "@/helpers/getAddressLink";
 import * as StellarXdr from "@/helpers/StellarXdr";
-import { getStellarExpertNetwork } from "@/helpers/getStellarExpertNetwork";
-import { buildContractExplorerHref } from "@/helpers/buildContractExplorerHref";
-import { getContractIdError } from "@/validate/methods/getContractIdError";
 
 import { AnyObject } from "@/types/types";
 
@@ -60,22 +57,12 @@ export const ScValPrettyJson = ({
   };
 
   const renderAddress = (value: string) => {
-    const seNetwork = getStellarExpertNetwork(network.id);
-    // A muxed contract (W...) links to its base contract (C...)
-    const isMuxedContract = StrKey.isValidMuxedContract(value);
-    const isContract = isMuxedContract || !getContractIdError(value);
+    const link = getAddressLink(value, network.id);
 
-    if (seNetwork) {
-      const params = isContract
-        ? {
-            href: buildContractExplorerHref(
-              isMuxedContract ? extractBaseAddress(value) : value,
-            ),
-            target: "_blank",
-          }
-        : {
-            href: `${STELLAR_EXPERT}/${seNetwork}/account/${value}`,
-          };
+    if (link) {
+      const params = link.isContract
+        ? { href: link.href, target: "_blank" }
+        : { href: link.href };
 
       return (
         <SdsLink {...params} variant="secondary" isUnderline title={value}>
@@ -496,18 +483,12 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
   };
 
   const renderAddress = (val: string) => {
-    const seNetwork = getStellarExpertNetwork(network.id);
-    const isContract = !getContractIdError(val);
+    const link = getAddressLink(val, network.id);
 
-    if (seNetwork) {
-      const params = isContract
-        ? {
-            href: buildContractExplorerHref(val),
-            target: "_blank",
-          }
-        : {
-            href: `${STELLAR_EXPERT}/${seNetwork}/account/${val}`,
-          };
+    if (link) {
+      const params = link.isContract
+        ? { href: link.href, target: "_blank" }
+        : { href: link.href };
 
       return (
         <SdsLink {...params} variant="secondary" isUnderline title={val}>
