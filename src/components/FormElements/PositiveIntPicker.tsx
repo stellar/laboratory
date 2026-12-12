@@ -1,11 +1,11 @@
 import React from "react";
-import { Input, InputProps } from "@stellar/design-system";
+import { Icon, Input, InputProps } from "@stellar/design-system";
 
 interface PositiveIntPickerProps extends Omit<InputProps, "fieldSize"> {
   id: string;
   fieldSize?: "sm" | "md" | "lg";
   labelSuffix?: string | React.ReactNode;
-  label: string;
+  label: string | React.ReactNode;
   value: string;
   placeholder?: string;
   error: string | undefined;
@@ -37,6 +37,7 @@ export const PositiveIntPicker = ({
       onChange={onChange}
       readOnly={readOnly}
       disabled={disabled}
+      infoLinkIcon={<Icon.InfoCircle />}
       {...props}
     />
   );

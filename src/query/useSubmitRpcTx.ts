@@ -1,7 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
-import { rpc as StellarRpc, TransactionBuilder } from "@stellar/stellar-sdk";
+import { parse } from "lossless-json";
+import {
+  xdr,
+  rpc as StellarRpc,
+  TransactionBuilder,
+} from "@stellar/stellar-sdk";
 import { delay } from "@/helpers/delay";
 import { isEmptyObject } from "@/helpers/isEmptyObject";
+import * as StellarXdr from "@/helpers/StellarXdr";
 import {
   NetworkHeaders,
   SubmitRpcError,
@@ -28,7 +34,7 @@ export const useSubmitRpcTx = () => {
       headers,
     }: SubmitRpcTxProps) => {
       try {
-        const transaction = TransactionBuilder.fromXDR(
+        const transaction = TransactionBuilder.fromXdr(
           transactionXdr,
           networkPassphrase,
         );
@@ -38,7 +44,20 @@ export const useSubmitRpcTx = () => {
         });
         const sentTx = await rpcServer.sendTransaction(transaction);
 
+        await StellarXdr.initialize();
+
         if (sentTx.status !== "PENDING") {
+          if (sentTx.errorResult) {
+            const errorResult = parse(
+              StellarXdr.decode(
+                "TransactionResult",
+                sentTx.errorResult?.toXdr("base64"),
+              ),
+            ) as xdr.TransactionResult;
+
+            sentTx.errorResult = errorResult;
+          }
+
           throw { status: sentTx.status, result: sentTx };
         }
 
@@ -65,7 +84,7 @@ export const useSubmitRpcTx = () => {
           throw { status: "TIMEOUT", result: txResponse };
         }
 
-        const submittedTx = TransactionBuilder.fromXDR(
+        const submittedTx = TransactionBuilder.fromXdr(
           txResponse.envelopeXdr,
           networkPassphrase,
         );

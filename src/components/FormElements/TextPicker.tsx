@@ -1,5 +1,5 @@
 import React from "react";
-import { Input, InputProps } from "@stellar/design-system";
+import { Icon, Input, InputProps } from "@stellar/design-system";
 
 interface TextPickerProps extends Omit<InputProps, "fieldSize"> {
   id: string;
@@ -10,6 +10,7 @@ interface TextPickerProps extends Omit<InputProps, "fieldSize"> {
   placeholder?: string;
   error?: string | undefined;
   readOnly?: boolean;
+  disabled?: boolean;
   autocomplete?: React.HTMLInputAutoCompleteAttribute;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
@@ -23,6 +24,7 @@ export const TextPicker = ({
   error,
   onChange,
   readOnly,
+  disabled,
   autocomplete,
   ...props
 }: TextPickerProps) => (
@@ -35,7 +37,9 @@ export const TextPicker = ({
     error={error}
     onChange={onChange}
     readOnly={readOnly}
+    disabled={disabled}
     autoComplete={autocomplete}
+    infoLinkIcon={<Icon.InfoCircle />}
     {...props}
   />
 );

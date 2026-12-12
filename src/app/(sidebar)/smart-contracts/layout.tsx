@@ -2,20 +2,12 @@
 
 import React from "react";
 
-import { LayoutSidebarContent } from "@/components/layout/LayoutSidebarContent";
+import "./styles.scss";
 
-export default function TransactionTemplate({
+export default function SmartContractsTemplate({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <LayoutSidebarContent
-      sidebar={{
-        navItems: [],
-      }}
-    >
-      {children}
-    </LayoutSidebarContent>
-  );
+  return children;
 }

@@ -1,9 +1,11 @@
 import { JSX } from "react";
+import { Select } from "@stellar/design-system";
 
 import { Box } from "@/components/layout/Box";
 import { SdsLink } from "@/components/SdsLink";
 
 import { PubKeyPicker } from "@/components/FormElements/PubKeyPicker";
+import { PubKeyPickerWithSignerSelector } from "@/components/FormElements/PubKeyPickerWithSignerSelector";
 import { TextPicker } from "@/components/FormElements/TextPicker";
 import { AssetPicker } from "@/components/FormElements/AssetPicker";
 import { PositiveIntPicker } from "@/components/FormElements/PositiveIntPicker";
@@ -14,6 +16,8 @@ import { AuthorizePicker } from "@/components/FormElements/AuthorizePicker";
 import { NumberFractionPicker } from "@/components/FormElements/NumberFractionPicker";
 import { RevokeSponsorshipPicker } from "@/components/FormElements/RevokeSponsorshipPicker";
 import { ClaimantsPicker } from "@/components/FormElements/ClaimantsPicker";
+import { FetchContractMethodPickerWithQuery } from "@/components/FormElements/FetchContractMethodPickerWithQuery";
+import { MultiLedgerEntriesPicker } from "@/components/FormElements/XdrLedgerKeyPicker";
 
 import { removeLeadingZeroes } from "@/helpers/removeLeadingZeroes";
 
@@ -26,7 +30,9 @@ import {
   NumberFractionValue,
   OptionSigner,
   RevokeSponsorshipValue,
+  SorobanInvokeValue,
 } from "@/types/types";
+import { parseJsonString } from "@/helpers/parseJsonString";
 
 // Types
 type TemplateRenderProps = {
@@ -88,6 +94,22 @@ type TemplateRenderClaimantsProps = {
   error: (AnyObject | undefined)[] | undefined;
   onChange: (val: AnyObject[] | undefined) => void;
   isRequired?: boolean;
+};
+
+type TemplateRenderSorobanProps = {
+  value: string | undefined;
+  error: string | undefined;
+  onChange: (val: any) => void;
+  isRequired?: boolean;
+  isDisabled?: boolean;
+};
+
+type TemplateRenderSorobanInvokeProps = {
+  value: SorobanInvokeValue | undefined;
+  error: string | undefined;
+  onChange: (val: SorobanInvokeValue | undefined) => void;
+  isRequired?: boolean;
+  isDisabled?: boolean;
 };
 
 type FormComponentTemplateTxnOpsProps = {
@@ -164,7 +186,7 @@ export const formComponentTemplateTxnOps = ({
           <TextPicker
             key={id}
             id={id}
-            label="Asset Code"
+            label="Asset code"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -193,7 +215,7 @@ export const formComponentTemplateTxnOps = ({
           <TextPicker
             key={id}
             id={id}
-            label="Claimable Balance ID"
+            label="Claimable balance ID"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -208,7 +230,7 @@ export const formComponentTemplateTxnOps = ({
           <PositiveIntPicker
             key={id}
             id={id}
-            label="Bump To"
+            label="Bump to"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -254,7 +276,7 @@ export const formComponentTemplateTxnOps = ({
             key={id}
             id={id}
             selectedOptions={templ.value || []}
-            label="Clear Flags"
+            label="Clear flags"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             note={
               <>
@@ -270,6 +292,27 @@ export const formComponentTemplateTxnOps = ({
           />
         ),
         validate: null,
+      };
+    case "contract":
+      return {
+        render: (templ: {
+          value: string | undefined;
+          error: string | undefined;
+          onChange: (val: any) => void;
+          isDisabled?: boolean;
+        }) => (
+          <TextPicker
+            key={id}
+            id={id}
+            label="Contract ID"
+            placeholder="Ex: CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+            value={templ.value || ""}
+            error={templ.error}
+            onChange={templ.onChange}
+            disabled={templ.isDisabled}
+          />
+        ),
+        validate: validate.getContractIdError,
       };
     case "data_name":
       return {
@@ -315,7 +358,7 @@ export const formComponentTemplateTxnOps = ({
     case "destination":
       return {
         render: (templ: TemplateRenderProps) => (
-          <PubKeyPicker
+          <PubKeyPickerWithSignerSelector
             key={id}
             id={id}
             label="Destination"
@@ -327,6 +370,56 @@ export const formComponentTemplateTxnOps = ({
         ),
         validate: validate.getPublicKeyError,
       };
+    case "durability":
+      return {
+        render: (templ: {
+          value: string | undefined;
+          error: string | undefined;
+          isDisabled?: boolean;
+          onChange: (val: any) => void;
+        }) => (
+          <Select
+            key={id}
+            id={`${id}-type`}
+            fieldSize="md"
+            label="Durability"
+            value={templ.value || ""}
+            onChange={templ.onChange}
+            disabled={templ.isDisabled}
+            note={custom?.note}
+          >
+            {/* https://github.com/stellar/js-stellar-base/blob/master/src/generated/curr_generated.js#L1887-L1891 */}
+            <option value="">Select a durability</option>
+            {[
+              { id: "persistent", label: "Persistent", disabled: false },
+              { id: "temporary", label: "Temporary", disabled: true },
+            ].map((f) => (
+              <option key={f.id} value={f.id} disabled={f.disabled}>
+                {f.label}
+              </option>
+            ))}
+          </Select>
+        ),
+        validate: null,
+      };
+    case "extend_ttl_to": {
+      return {
+        render: (templ: TemplateRenderSorobanProps) => (
+          <PositiveIntPicker
+            key={id}
+            id={id}
+            label={custom?.label || "Extend to"}
+            labelSuffix={!templ.isRequired ? "optional" : undefined}
+            value={templ.value ? removeLeadingZeroes(templ.value) : ""}
+            error={templ.error}
+            onChange={templ.onChange}
+            disabled={templ.isDisabled}
+            note={custom?.note}
+          />
+        ),
+        validate: validate.getPositiveIntError,
+      };
+    }
     case "from":
       return {
         render: (templ: TemplateRenderProps) => (
@@ -348,13 +441,13 @@ export const formComponentTemplateTxnOps = ({
           <TextPicker
             key={id}
             id={id}
-            label="Home Domain"
+            label="Home domain"
             placeholder="Ex: example.com"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
-            infoLink="https://developers.stellar.org/docs/glossary#home-domain"
+            infoLink="https://developers.stellar.org/docs/learn/glossary#home-domain"
           />
         ),
         validate: validate.getHomeDomainError,
@@ -365,15 +458,68 @@ export const formComponentTemplateTxnOps = ({
           <PubKeyPicker
             key={id}
             id={id}
-            label="Inflation Destination"
+            label="Inflation destination"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
-            infoLink="https://developers.stellar.org/docs/learn/encyclopedia/inflation"
+            infoLink="https://developers.stellar.org/docs/learn/glossary#inflation"
           />
         ),
         validate: validate.getPublicKeyError,
+      };
+    case "contractDataLedgerKey":
+      return {
+        render: (templ: TemplateRenderProps) => (
+          <MultiLedgerEntriesPicker
+            key={id}
+            id={id}
+            value={templ.value ? [templ.value] : [""]}
+            onChange={templ?.onChange}
+            activeTab="xdr"
+            readOnlyLedgerKey="contract_data"
+          />
+        ),
+        validate: null,
+      };
+
+    case "key_xdr":
+      return {
+        render: (templ: TemplateRenderSorobanProps) => (
+          <TextPicker
+            key={id}
+            id={id}
+            label="Key ScVal in XDR"
+            placeholder="Ex: AAAAEAAAAAEAAAACAAAADwAAAAdDb3VudGVyAAAAABIAAAAAAAAAAHkOSeQVxNP4zqcstl6AA+PwtKrnRwrp7+LGt4xqEnTC"
+            labelSuffix={!templ.isRequired ? "optional" : undefined}
+            value={templ.value || ""}
+            error={templ.error}
+            onChange={templ.onChange}
+            disabled={templ.isDisabled}
+            // @TODO add a link of doc that describes how to convert ScVal to XDR
+            // infoLink=""
+          />
+        ),
+        validate: null,
+      };
+    // Custom Soroban Operation
+    case "invoke_contract":
+      return {
+        render: (templ: TemplateRenderSorobanInvokeProps) => {
+          return (
+            <FetchContractMethodPickerWithQuery
+              id={id}
+              label="Contract ID"
+              // parse the JSON string that we converted for zustand querystring to
+              // back to an object to properly display the value
+              value={parseJsonString(templ.value)}
+              error={templ.error}
+              onChange={templ.onChange}
+              disabled={templ.isDisabled}
+            />
+          );
+        },
+        validate: null,
       };
     case "limit":
       return {
@@ -381,7 +527,7 @@ export const formComponentTemplateTxnOps = ({
           <PositiveIntPicker
             key={id}
             id={id}
-            label={custom?.label || "Trust Limit"}
+            label={custom?.label || "Trust limit"}
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -426,7 +572,7 @@ export const formComponentTemplateTxnOps = ({
           <TextPicker
             key={id}
             id={id}
-            label="Liquidity Pool ID"
+            label="Liquidity Pool ID (hex)"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             placeholder="Ex: 67260c4c1807b262ff851b0a3fe141194936bb0215b2f77447f1df11998eabb9"
             value={templ.value || ""}
@@ -442,9 +588,8 @@ export const formComponentTemplateTxnOps = ({
     case "high_threshold":
       return {
         render: (templ: TemplateRenderProps) => (
-          <Box gap="xs">
+          <Box gap="xs" key={id}>
             <PositiveIntPicker
-              key={id}
               id={id}
               label={custom?.label || "Threshold"}
               labelSuffix={!templ.isRequired ? "optional" : undefined}
@@ -506,7 +651,7 @@ export const formComponentTemplateTxnOps = ({
           <AssetMultiPicker
             key={id}
             id={id}
-            label="Intermediate Path"
+            label="Intermediate path"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             assetInput="alphanumeric"
             values={templ.value}
@@ -570,7 +715,7 @@ export const formComponentTemplateTxnOps = ({
             key={id}
             id={id}
             selectedOptions={templ.value || []}
-            label="Set Flags"
+            label="Set flags"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             note={
               <>
@@ -594,13 +739,13 @@ export const formComponentTemplateTxnOps = ({
           <SignerPicker
             key={id}
             id={id}
-            label="Signer Type"
+            label="Signer type"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value}
             error={templ.error}
             onChange={templ.onChange}
             note="Used to add/remove or adjust weight of an additional signer on the account."
-            infoLink="https://developers.stellar.org/docs/encyclopedia/signatures-multisig#multisig"
+            infoLink="https://developers.stellar.org/docs/learn/fundamentals/transactions/signatures-multisig#multisig"
           />
         ),
         validate: validate.getOptionsSignerError,
@@ -608,10 +753,10 @@ export const formComponentTemplateTxnOps = ({
     case "source_account":
       return {
         render: (templ: TemplateRenderProps) => (
-          <PubKeyPicker
+          <PubKeyPickerWithSignerSelector
             key={id}
             id={id}
-            label="Source Account"
+            label="Source account"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -641,7 +786,7 @@ export const formComponentTemplateTxnOps = ({
           <TextPicker
             key={id}
             id={id}
-            label="Starting Balance"
+            label="Starting balance"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value ? removeLeadingZeroes(templ.value) : ""}
             error={templ.error}

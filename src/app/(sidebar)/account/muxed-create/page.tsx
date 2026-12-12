@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Input, Link, Text } from "@stellar/design-system";
+import {
+  Notification,
+  Button,
+  Input,
+  Link,
+  Text,
+} from "@stellar/design-system";
 
 import { useStore } from "@/store/useStore";
 
@@ -10,9 +16,11 @@ import { MuxedAccountResult } from "@/components/MuxedAccountResult";
 import { PubKeyPicker } from "@/components/FormElements/PubKeyPicker";
 import { SdsLink } from "@/components/SdsLink";
 import { PageCard } from "@/components/layout/PageCard";
+import { PageHeader } from "@/components/layout/PageHeader";
 
 import { muxedAccount } from "@/helpers/muxedAccount";
 
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 import { validate } from "@/validate";
 
 import "../styles.scss";
@@ -39,13 +47,13 @@ export default function CreateMuxedAccount() {
       muxedAccountId: muxedId,
     });
 
-    const { error, muxedAddress } = result;
+    const { error, muxedAddress, baseAddress: muxedBaseAddress, id } = result;
 
     if (muxedAddress) {
       setReset(false);
       account.updateGeneratedMuxedAccount({
-        id: muxedId,
-        baseAddress,
+        id,
+        baseAddress: muxedBaseAddress,
         muxedAddress,
       });
 
@@ -53,6 +61,8 @@ export default function CreateMuxedAccount() {
         id: muxedId,
         baseAddress,
       });
+
+      trackEvent(TrackingEvent.ACCOUNT_MUXED_CREATE);
 
       setSdkError("");
       return;
@@ -66,27 +76,28 @@ export default function CreateMuxedAccount() {
 
   return (
     <div className="Account">
-      <PageCard
-        heading="Create Multiplexed Account"
-        headingInfoLink="https://developers.stellar.org/docs/learn/encyclopedia/transactions-specialized/pooled-accounts-muxed-accounts-memos"
-      >
+      <PageHeader heading="Create multiplexed account" />
+      <Text size="sm" as="div">
+        A muxed (or multiplexed) account (defined in{" "}
+        <SdsLink href="https://github.com/stellar/stellar-protocol/blob/master/core/cap-0027.md">
+          CAP-27
+        </SdsLink>{" "}
+        and briefly{" "}
+        <SdsLink href="https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md">
+          SEP-23
+        </SdsLink>
+        ) is one that resolves a single Stellar G...account to many different
+        underlying IDs. A muxed contract address (W..., defined in{" "}
+        <SdsLink href="https://github.com/stellar/stellar-protocol/blob/master/core/cap-0084.md">
+          CAP-84
+        </SdsLink>
+        ) does the same for a C... contract.
+      </Text>
+      <PageCard>
         <div className="Account__card">
-          <Text size="sm" as="div">
-            A muxed (or multiplexed) account (defined in{" "}
-            <SdsLink href="https://github.com/stellar/stellar-protocol/blob/master/core/cap-0027.md">
-              CAP-27
-            </SdsLink>{" "}
-            and briefly{" "}
-            <SdsLink href="https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md">
-              SEP-23
-            </SdsLink>
-            ) is one that resolves a single Stellar G...account to many
-            different underlying IDs.
-          </Text>
-
           <PubKeyPicker
             id="muxed-public-key"
-            label="Base Account G Address"
+            label="Base Account G or Contract C Address"
             value={baseAddress}
             onChange={(e) => {
               setReset(true);
@@ -94,8 +105,10 @@ export default function CreateMuxedAccount() {
 
               let error = "";
 
-              if (!e.target.value.startsWith("G")) {
-                error = "Base account address should start with G";
+              if (e.target.value.startsWith("C")) {
+                error = validate.getContractIdError(e.target.value) || "";
+              } else if (!e.target.value.startsWith("G")) {
+                error = "Base address should start with G or C";
               } else {
                 error = validate.getPublicKeyError(e.target.value) || "";
               }
@@ -112,13 +125,13 @@ export default function CreateMuxedAccount() {
             id="muxed-account-id"
             fieldSize="md"
             placeholder="Ex: 1"
-            label="Muxed Account ID"
+            label="Muxed account ID"
             value={muxedId}
             onChange={(e) => {
               setReset(true);
               setMuxedId(e.target.value);
 
-              const error = validate.getPositiveIntError(e.target.value);
+              const error = validate.getU64Error(e.target.value);
               setMuxedFieldError(error || "");
             }}
             error={muxedFieldError}
@@ -157,22 +170,17 @@ export default function CreateMuxedAccount() {
         </div>
       </PageCard>
 
-      <Alert
-        placement="inline"
-        variant="warning"
-        title="Muxed accounts are uncommon"
-      >
+      <Notification variant="warning" title="Muxed accounts are uncommon">
         Don’t use in a production environment unless you know what you’re doing.
         Read more about Muxed accounts{" "}
-        <Link href="https://developers.stellar.org/docs/learn/encyclopedia/transactions-specialized/pooled-accounts-muxed-accounts-memos#muxed-accounts">
+        <Link href="https://developers.stellar.org/docs/build/guides/transactions/pooled-accounts-muxed-accounts-memos#muxed-accounts">
           here
         </Link>
         .
-      </Alert>
+      </Notification>
 
       {Boolean(sdkError) && (
-        <Alert
-          placement="inline"
+        <Notification
           variant="error"
           onClose={() => {
             setSdkError("");
@@ -180,7 +188,7 @@ export default function CreateMuxedAccount() {
           title={sdkError}
         >
           {""}
-        </Alert>
+        </Notification>
       )}
     </div>
   );

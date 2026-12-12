@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
 import { Badge, Icon, Input } from "@stellar/design-system";
 
-import { ALL_XDR_TYPES } from "@/constants/xdr";
+import { getAllXdrTypes } from "@/constants/xdr";
 import { delayedAction } from "@/helpers/delayedAction";
+import { guessXdrStreamTypes } from "@/helpers/guessXdrStreamTypes";
 import { useIsXdrInit } from "@/hooks/useIsXdrInit";
 import { useStore } from "@/store/useStore";
 
@@ -11,45 +14,69 @@ import * as StellarXdr from "@/helpers/StellarXdr";
 import "./styles.scss";
 
 export interface XdrTypeSelectProps {
+  xdrType?: string;
+  xdrBlob?: string;
+  onUpdateXdrType?: (type: string) => void;
   error?: string | React.ReactNode;
 }
 
-export const XdrTypeSelect = ({ error }: XdrTypeSelectProps) => {
+export const XdrTypeSelect = ({
+  xdrType,
+  xdrBlob,
+  onUpdateXdrType,
+  error,
+}: XdrTypeSelectProps) => {
   const { xdr } = useStore();
+
+  // Allow passing type and value separately
+  const _xdrType = xdrType || xdr.type;
+  const _xdrBlob = xdrBlob || xdr.blob;
 
   const [searchValue, setSearchValue] = useState("");
   const [isOptionsVisible, setIsOptionsVisible] = useState(false);
   const [displayOptions, setDisplayOptions] = useState<string[]>([]);
   const [guessedTypes, setGuessedTypes] = useState<string[]>([]);
+  const [isGuessedStream, setIsGuessedStream] = useState(false);
 
   const isXdrInit = useIsXdrInit();
 
+  const allXdrTypes = useMemo(
+    () => (isXdrInit ? getAllXdrTypes() : []),
+    [isXdrInit],
+  );
+
   useEffect(() => {
     if (searchValue) {
-      const res = ALL_XDR_TYPES.filter((t) =>
+      const res = allXdrTypes.filter((t) =>
         t.toLowerCase().includes(searchValue.toLowerCase()),
       );
       setDisplayOptions(res);
     } else {
       setDisplayOptions([]);
     }
-  }, [searchValue]);
+  }, [searchValue, allXdrTypes]);
 
   useEffect(() => {
-    if (isXdrInit && xdr.blob) {
+    if (isXdrInit && _xdrBlob) {
       try {
-        const guessed = StellarXdr.guess(xdr.blob);
+        const guessed = StellarXdr.guess(_xdrBlob);
+        const streamGuessed =
+          guessed.length > 0 ? [] : guessXdrStreamTypes(_xdrBlob);
 
-        setGuessedTypes(guessed.length > 0 ? guessed : []);
+        setGuessedTypes(guessed.length > 0 ? guessed : streamGuessed);
+        setIsGuessedStream(streamGuessed.length > 0);
+
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
       } catch (e) {
         setGuessedTypes([]);
+        setIsGuessedStream(false);
       }
     } else {
       setGuessedTypes([]);
+      setIsGuessedStream(false);
     }
     // Not adding xdr
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [xdr.blob, isXdrInit]);
+  }, [_xdrBlob, isXdrInit]);
 
   const OptionItem = ({
     option,
@@ -72,15 +99,19 @@ export const XdrTypeSelect = ({ error }: XdrTypeSelectProps) => {
           className="XdrTypeSelect__item"
           key={option}
           onClick={() => {
-            xdr.updateXdrType(option);
+            if (onUpdateXdrType) {
+              onUpdateXdrType(option);
+            } else {
+              xdr.updateXdrType(option);
+            }
             setIsOptionsVisible(false);
           }}
-          data-is-current={xdr.type === option}
+          data-is-current={_xdrType === option}
         >
           {option}
           {guessedTypes.includes(option) ? (
             <Badge variant="secondary" size="sm">
-              Possible Type
+              {isGuessedStream ? "Stream" : "Possible Type"}
             </Badge>
           ) : null}
         </div>
@@ -113,7 +144,7 @@ export const XdrTypeSelect = ({ error }: XdrTypeSelectProps) => {
 
           <OptionItem sectionTitle="All" />
 
-          {ALL_XDR_TYPES.map((o) => (
+          {allXdrTypes.map((o) => (
             <OptionItem key={`all-${o}`} option={o} />
           ))}
         </>
@@ -140,7 +171,7 @@ export const XdrTypeSelect = ({ error }: XdrTypeSelectProps) => {
           label="XDR type"
           error={error}
           spellCheck="false"
-          value={isOptionsVisible ? searchValue : xdr.type}
+          value={isOptionsVisible ? searchValue : _xdrType}
           onChange={(e) => {
             setSearchValue(e.target.value);
           }}

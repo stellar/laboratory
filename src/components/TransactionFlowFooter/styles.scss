@@ -1,0 +1,20 @@
+@use "../../styles/utils.scss" as *;
+
+.TransactionFlowFooter {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  bottom: 0;
+  min-height: pxToRem(80px);
+  background: var(--sds-clr-gray-02);
+  border-top: 1px solid var(--sds-clr-gray-06);
+  z-index: 4;
+
+  [data-position="left"] {
+    margin-right: auto;
+  }
+
+  [data-position="right"] {
+    margin-left: auto;
+  }
+}

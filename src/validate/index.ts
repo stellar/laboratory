@@ -1,4 +1,5 @@
 import { getAccountThresholdError } from "./methods/getAccountThresholdError";
+import { getAddressError } from "./methods/getAddressError";
 import { getAmountError } from "./methods/getAmountError";
 import { getArrayOfStringsError } from "./methods/getArrayOfStringsError";
 import { getAssetError } from "./methods/getAssetError";
@@ -13,6 +14,7 @@ import { getDataValueError } from "./methods/getDataValueError";
 import { getEventsFiltersError } from "./methods/getEventsFiltersError";
 import { getHomeDomainError } from "./methods/getHomeDomainError";
 import { getMemoError } from "./methods/getMemoError";
+import { getMessageSignatureError } from "./methods/getMessageSignatureError";
 import { getNumberFractionError } from "./methods/getNumberFractionError";
 import { getOptionsSignerError } from "./methods/getOptionsSignerError";
 import { getPositiveIntError } from "./methods/getPositiveIntError";
@@ -23,9 +25,20 @@ import { getSecretKeyError } from "./methods/getSecretKeyError";
 import { getTimeBoundsError } from "./methods/getTimeBoundsError";
 import { getTransactionHashError } from "./methods/getTransactionHashError";
 import { getXdrError } from "./methods/getXdrError";
+import { getU32Error } from "./methods/getU32Error";
+import { getU64Error } from "./methods/getU64Error";
+import { getU128Error } from "./methods/getU128Error";
+import { getU256Error } from "./methods/getU256Error";
+import { getI32Error } from "./methods/getI32Error";
+import { getI64Error } from "./methods/getI64Error";
+import { getI128Error } from "./methods/getI128Error";
+import { getI256Error } from "./methods/getI256Error";
+import { getDataUrlError } from "./methods/getDataUrlError";
+import { getMuxedAddressError } from "./methods/getMuxedAddressError";
 
 export const validate = {
   getAccountThresholdError,
+  getAddressError,
   getAmountError,
   getArrayOfStringsError,
   getAssetError,
@@ -40,6 +53,8 @@ export const validate = {
   getEventsFiltersError,
   getHomeDomainError,
   getMemoError,
+  getMessageSignatureError,
+  getMuxedAddressError,
   getNumberFractionError,
   getOptionsSignerError,
   getPositiveIntError,
@@ -50,4 +65,13 @@ export const validate = {
   getTimeBoundsError,
   getTransactionHashError,
   getXdrError,
+  getU32Error,
+  getI32Error,
+  getU64Error,
+  getI64Error,
+  getU128Error,
+  getI128Error,
+  getU256Error,
+  getI256Error,
+  getDataUrlError,
 };

@@ -1,5 +1,5 @@
 import React from "react";
-import { Input, InputProps } from "@stellar/design-system";
+import { Icon, Input, InputProps } from "@stellar/design-system";
 
 interface PubKeyPickerProps extends Omit<InputProps, "fieldSize"> {
   id: string;
@@ -8,6 +8,7 @@ interface PubKeyPickerProps extends Omit<InputProps, "fieldSize"> {
   labelSuffix?: string | React.ReactNode;
   placeholder?: string;
   readOnly?: boolean;
+  disabled?: boolean;
   value: string;
   error: string | undefined;
   onChange?: (e: React.ChangeEvent<any>) => void;
@@ -22,6 +23,7 @@ export const PubKeyPicker = ({
   value,
   error,
   readOnly,
+  disabled,
   onChange,
   ...props
 }: PubKeyPickerProps) => (
@@ -34,7 +36,9 @@ export const PubKeyPicker = ({
     value={value}
     error={error}
     readOnly={readOnly}
+    disabled={disabled}
     onChange={onChange}
+    infoLinkIcon={<Icon.InfoCircle />}
     {...props}
   />
 );

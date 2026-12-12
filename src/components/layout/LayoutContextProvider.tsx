@@ -1,16 +1,18 @@
 "use client";
 
-import { createContext, useEffect, useState } from "react";
-import { throttle } from "lodash";
+import { createContext } from "react";
+import { useWindowSize } from "@/hooks/useWindowSize";
 
 type LayoutMode = "desktop" | "mobile";
 
 type WindowContextProps = {
   layoutMode?: LayoutMode;
+  windowWidth?: number;
 };
 
 export const WindowContext = createContext<WindowContextProps>({
   layoutMode: undefined,
+  windowWidth: undefined,
 });
 
 export const LayoutContextProvider = ({
@@ -18,30 +20,10 @@ export const LayoutContextProvider = ({
 }: {
   children: React.ReactNode;
 }) => {
-  const MAX_WIDTH = 1040;
-
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>();
-
-  const getLayoutMode = (windowWidth: number) => {
-    return windowWidth < MAX_WIDTH ? "mobile" : "desktop";
-  };
-
-  useEffect(() => {
-    setLayoutMode(getLayoutMode(document.documentElement.clientWidth));
-
-    const handleResize = throttle(() => {
-      setLayoutMode(getLayoutMode(document.documentElement.clientWidth));
-    }, 500);
-
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
-  }, []);
+  const { windowWidth, layoutMode } = useWindowSize();
 
   return (
-    <WindowContext.Provider value={{ layoutMode }}>
+    <WindowContext.Provider value={{ layoutMode, windowWidth }}>
       {children}
     </WindowContext.Provider>
   );

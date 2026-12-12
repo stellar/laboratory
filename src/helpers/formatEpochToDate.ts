@@ -1,11 +1,21 @@
-export const formatEpochToDate = (epoch: number) => {
+export const formatEpochToDate = (
+  epoch: number | string,
+  format: "short" | "long" = "long",
+) => {
   try {
-    const date = new Date(epoch * 1000);
+    const date = new Date(Number(epoch) * 1000);
+
+    const dateOptions: Intl.DateTimeFormatOptions =
+      format === "short"
+        ? {
+            month: "2-digit",
+            day: "2-digit",
+            year: "numeric",
+          }
+        : { weekday: "short", month: "short", day: "numeric", year: "numeric" };
+
     const dateTimeFormatter = new Intl.DateTimeFormat("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
+      ...dateOptions,
       hour: "numeric",
       minute: "numeric",
       second: "numeric",
@@ -15,6 +25,7 @@ export const formatEpochToDate = (epoch: number) => {
     });
 
     return dateTimeFormatter.format(date);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
   } catch (e) {
     return null;
   }

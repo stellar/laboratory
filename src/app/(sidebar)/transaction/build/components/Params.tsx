@@ -1,47 +1,41 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Icon } from "@stellar/design-system";
 import { MemoValue } from "@stellar/stellar-sdk";
 import { get, omit, set } from "lodash";
 
 import { Box } from "@/components/layout/Box";
-import { PubKeyPicker } from "@/components/FormElements/PubKeyPicker";
 import { PositiveIntPicker } from "@/components/FormElements/PositiveIntPicker";
 import { SdsLink } from "@/components/SdsLink";
-import { Routes } from "@/constants/routes";
 import { InputSideElement } from "@/components/InputSideElement";
 import {
   MemoPicker,
   MemoPickerValue,
 } from "@/components/FormElements/MemoPicker";
 import { TimeBoundsPicker } from "@/components/FormElements/TimeBoundsPicker";
-import { PageCard } from "@/components/layout/PageCard";
+import { SourceAccountPicker } from "@/components/SourceAccountPicker";
 
 import { sanitizeObject } from "@/helpers/sanitizeObject";
 import { isEmptyObject } from "@/helpers/isEmptyObject";
 import { removeLeadingZeroes } from "@/helpers/removeLeadingZeroes";
 
-import { TransactionBuildParams } from "@/store/createStore";
+import { TransactionBuildParams } from "@/store/createTransactionFlowStore";
+import { useBuildFlowStore } from "@/store/createTransactionFlowStore";
 import { useStore } from "@/store/useStore";
 import { useAccountSequenceNumber } from "@/query/useAccountSequenceNumber";
+
 import { validate } from "@/validate";
-import { EmptyObj, KeysOfUnion } from "@/types/types";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
+
+import { EmptyObj, KeysOfUnion } from "@/types/types";
 
 export const Params = () => {
   const requiredParams = ["source_account", "seq_num", "fee"] as const;
 
-  const { account, transaction, network } = useStore();
-
-  const { walletKitPubKey } = account;
-  const { params: txnParams } = transaction.build;
-  const {
-    updateBuildParams,
-    updateBuildIsValid,
-    resetBuildParams,
-    setBuildParamsError,
-  } = transaction;
+  const { network } = useStore();
+  const { build, setBuildParams, updateBuildIsValid, setBuildParamsError } =
+    useBuildFlowStore();
+  const { params: txnParams } = build;
 
   const [paramsError, setParamsError] = useState<ParamsError>({});
 
@@ -51,7 +45,6 @@ export const Params = () => {
   type ParamsField = KeysOfUnion<typeof txnParams>;
 
   type ParamsError = {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     [K in keyof TransactionBuildParams]?: any;
   };
 
@@ -124,7 +117,7 @@ export const Params = () => {
   }, [txnParams, setBuildParamsError]);
 
   const handleParamChange = <T,>(paramPath: string, value: T) => {
-    updateBuildParams(set({}, `${paramPath}`, value));
+    setBuildParams(set({}, `${paramPath}`, value));
   };
 
   const handleParamsError = <T,>(id: string, error: T) => {
@@ -133,6 +126,12 @@ export const Params = () => {
     } else if (get(paramsError, id)) {
       setParamsError(sanitizeObject(omit({ ...paramsError }, id), true));
     }
+  };
+
+  const handleSourceAccountChange = (account: string) => {
+    const id = "source_account";
+    handleParamChange(id, account);
+    handleParamsError(id, validateParam(id, account));
   };
 
   const validateParam = (param: ParamsField, value: any) => {
@@ -165,12 +164,21 @@ export const Params = () => {
   };
 
   const getMemoPickerValue = () => {
-    return typeof txnParams.memo === "string"
-      ? { type: txnParams.memo, value: "" }
-      : {
-          type: Object.keys(txnParams.memo)[0],
-          value: Object.values(txnParams.memo)[0],
-        };
+    if (typeof txnParams.memo === "string") {
+      return { type: txnParams.memo, value: "" };
+    }
+
+    // Guard against null / non-object memo from hydrated state (e.g. a crafted
+    // `memo:null` querystring). Treat it like the default empty memo.
+    const memo =
+      txnParams.memo && typeof txnParams.memo === "object"
+        ? txnParams.memo
+        : {};
+
+    return {
+      type: Object.keys(memo)[0],
+      value: Object.values(memo)[0],
+    };
   };
 
   const getMemoValue = (memo?: MemoPickerValue) => {
@@ -198,13 +206,13 @@ export const Params = () => {
   const getFieldLabel = (field: ParamsField) => {
     switch (field) {
       case "fee":
-        return "Base Fee";
+        return "Base fee";
       case "seq_num":
-        return "Transaction Sequence Number";
+        return "Transaction sequence number";
       case "source_account":
-        return "Source Account";
+        return "Source account";
       case "cond":
-        return "Time Bounds";
+        return "Time bounds";
       case "memo":
         return "Memo";
       default:
@@ -234,6 +242,7 @@ export const Params = () => {
     const memoValue = txnParams.memo;
 
     if (
+      memoValue &&
       typeof memoValue === "object" &&
       !isEmptyObject(memoValue) &&
       !Object.values(memoValue)[0]
@@ -262,151 +271,97 @@ export const Params = () => {
   };
 
   return (
-    <PageCard heading="Build Transaction">
-      <Box gap="lg">
-        <PubKeyPicker
-          id="source_account"
-          label="Source Account"
-          value={txnParams.source_account}
-          error={paramsError.source_account}
-          onChange={(e) => {
-            const id = "source_account";
-            handleParamChange(id, e.target.value);
-            handleParamsError(id, validateParam(id, e.target.value));
-          }}
-          rightElement={
-            walletKitPubKey ? (
-              <InputSideElement
-                variant="button"
-                onClick={() => {
-                  const id = "source_account";
+    <Box gap="lg">
+      <SourceAccountPicker
+        value={txnParams.source_account}
+        error={paramsError.source_account}
+        onChange={handleSourceAccountChange}
+      />
 
-                  if (walletKitPubKey) {
-                    handleParamChange(id, walletKitPubKey);
-                    handleParamsError(id, validateParam(id, walletKitPubKey));
-                  }
-                }}
-                placement="right"
-              >
-                Get connected wallet address
-              </InputSideElement>
-            ) : null
-          }
-          note={
-            <>
-              If you don’t have an account yet, you can create and fund a test
-              net account with the{" "}
-              <SdsLink href={Routes.ACCOUNT_CREATE}>account creator</SdsLink>.
-            </>
-          }
-          infoLink="https://developers.stellar.org/docs/learn/glossary#source-account"
-        />
-
-        <PositiveIntPicker
-          id="seq_num"
-          label="Transaction Sequence Number"
-          placeholder="Ex: 559234806710273"
-          value={txnParams.seq_num}
-          error={paramsError.seq_num}
-          onChange={(e) => {
-            const id = "seq_num";
-            handleParamChange(id, e.target.value);
-            handleParamsError(id, validateParam(id, e.target.value));
-          }}
-          note="The transaction sequence number is usually one higher than current account sequence number."
-          rightElement={
-            <InputSideElement
-              variant="button"
-              onClick={() => {
-                handleParamChange("seq_num", "");
-                fetchSequenceNumber();
-              }}
-              placement="right"
-              disabled={!txnParams.source_account || paramsError.source_account}
-              isLoading={isFetchingSequenceNumber || isLoadingSequenceNumber}
-            >
-              Fetch next sequence
-            </InputSideElement>
-          }
-          infoLink="https://developers.stellar.org/docs/glossary#sequence-number"
-        />
-
-        <PositiveIntPicker
-          id="fee"
-          label="Base Fee"
-          value={removeLeadingZeroes(txnParams.fee)}
-          error={paramsError.fee}
-          onChange={(e) => {
-            const id = "fee";
-            handleParamChange(id, e.target.value);
-            handleParamsError(id, validateParam(id, e.target.value));
-          }}
-          note={
-            <>
-              The base inclusion fee is currently set to 100 stroops (0.00001
-              lumens). For more real time inclusion fee, please see{" "}
-              <SdsLink href="https://developers.stellar.org/docs/data/rpc/api-reference/methods/getFeeStats">
-                getFeeStats
-              </SdsLink>{" "}
-              from the RPC. To learn more about fees, please see{" "}
-              <SdsLink href="https://developers.stellar.org/docs/learn/fundamentals/fees-resource-limits-metering">
-                Fees & Metering
-              </SdsLink>
-              .
-            </>
-          }
-          infoLink="https://developers.stellar.org/docs/learn/glossary#base-fee"
-        />
-
-        <MemoPicker
-          id="memo"
-          value={getMemoPickerValue()}
-          labelSuffix="optional"
-          error={paramsError.memo}
-          onChange={(_, memo) => {
-            const id = "memo";
-            handleParamChange(id, getMemoValue(memo));
-            handleParamsError(id, validateParam(id, memo));
-          }}
-          infoLink="https://developers.stellar.org/docs/encyclopedia/memos"
-        />
-
-        <TimeBoundsPicker
-          id="time"
-          value={{
-            min_time: txnParams.cond?.time?.min_time,
-            max_time: txnParams.cond?.time?.max_time,
-          }}
-          labelSuffix="optional"
-          error={paramsError.cond?.time}
-          onChange={(timeBounds) => {
-            const id = "cond.time";
-            handleParamChange(id, timeBounds);
-            handleParamsError(id, validateParam("cond", timeBounds));
-          }}
-          infoLink="https://developers.stellar.org/docs/learn/glossary#time-bounds"
-        />
-
-        <Box
-          gap="md"
-          direction="row"
-          align="center"
-          justify="end"
-          addlClassName="Params__buttons"
-        >
-          <Button
-            size="md"
-            variant="error"
+      <PositiveIntPicker
+        id="seq_num"
+        label="Transaction sequence number"
+        placeholder="Ex: 559234806710273"
+        value={txnParams.seq_num}
+        error={paramsError.seq_num}
+        onChange={(e) => {
+          const id = "seq_num";
+          handleParamChange(id, e.target.value);
+          handleParamsError(id, validateParam(id, e.target.value));
+        }}
+        note="The transaction sequence number is usually one higher than current account sequence number."
+        rightElement={
+          <InputSideElement
+            variant="button"
             onClick={() => {
-              resetBuildParams();
-              setParamsError({});
+              handleParamChange("seq_num", "");
+              fetchSequenceNumber();
             }}
-            icon={<Icon.RefreshCw01 />}
+            placement="right"
+            disabled={!txnParams.source_account || paramsError.source_account}
+            isLoading={isFetchingSequenceNumber || isLoadingSequenceNumber}
           >
-            Clear Params
-          </Button>
-        </Box>
-      </Box>
-    </PageCard>
+            Fetch next sequence
+          </InputSideElement>
+        }
+        infoLink="https://developers.stellar.org/docs/learn/glossary#sequence-number"
+      />
+
+      <PositiveIntPicker
+        id="fee"
+        label="Base fee"
+        value={removeLeadingZeroes(txnParams.fee)}
+        error={paramsError.fee}
+        onChange={(e) => {
+          const id = "fee";
+          handleParamChange(id, e.target.value);
+          handleParamsError(id, validateParam(id, e.target.value));
+        }}
+        note={
+          <>
+            The base inclusion fee is currently set to 100 stroops (0.00001
+            lumens). For more real time inclusion fee, please see{" "}
+            <SdsLink href="https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats">
+              getFeeStats
+            </SdsLink>{" "}
+            from the RPC. To learn more about fees, please see{" "}
+            <SdsLink href="https://developers.stellar.org/docs/learn/fundamentals/fees-resource-limits-metering">
+              Fees & Metering
+            </SdsLink>
+            .
+          </>
+        }
+        infoLink="https://developers.stellar.org/docs/learn/glossary#base-fee"
+      />
+
+      <MemoPicker
+        id="memo"
+        value={getMemoPickerValue()}
+        labelSuffix="optional"
+        error={paramsError.memo}
+        onChange={(_, memo) => {
+          const id = "memo";
+          handleParamChange(id, getMemoValue(memo));
+          handleParamsError(id, validateParam(id, memo));
+        }}
+        infoLink="https://developers.stellar.org/docs/learn/fundamentals/transactions/operations-and-transactions#memo"
+      />
+
+      <TimeBoundsPicker
+        id="time"
+        value={{
+          min_time: txnParams.cond?.time?.min_time,
+          max_time: txnParams.cond?.time?.max_time,
+        }}
+        labelSuffix="optional"
+        error={paramsError.cond?.time}
+        onChange={(timeBounds) => {
+          const id = "cond.time";
+          handleParamChange(id, timeBounds);
+          handleParamsError(id, validateParam("cond", timeBounds));
+        }}
+        infoLink="https://developers.stellar.org/docs/learn/glossary#time-bounds"
+      />
+    </Box>
   );
 };

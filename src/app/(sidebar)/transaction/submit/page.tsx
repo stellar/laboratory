@@ -17,34 +17,42 @@ import { delayedAction } from "@/helpers/delayedAction";
 import { openUrl } from "@/helpers/openUrl";
 import { getBlockExplorerLink } from "@/helpers/getBlockExplorerLink";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
-import { localStorageSubmitMethod } from "@/helpers/localStorageSubmitMethod";
-import { buildEndpointHref } from "@/helpers/buildEndpointHref";
+import { localStorageSettings } from "@/helpers/localStorageSettings";
 import { localStorageSavedTransactions } from "@/helpers/localStorageSavedTransactions";
 import { shareableUrl } from "@/helpers/shareableUrl";
+import { parseJsonString } from "@/helpers/parseJsonString";
 
 import { Routes } from "@/constants/routes";
-import { XDR_TYPE_TRANSACTION_ENVELOPE } from "@/constants/settings";
+import {
+  SETTINGS_SUBMIT_METHOD,
+  XDR_TYPE_TRANSACTION_ENVELOPE,
+} from "@/constants/settings";
 
 import { useIsXdrInit } from "@/hooks/useIsXdrInit";
 import { useScrollIntoView } from "@/hooks/useScrollIntoView";
+import { useCodeWrappedSetting } from "@/hooks/useCodeWrappedSetting";
 
 import { useSubmitRpcTx } from "@/query/useSubmitRpcTx";
 import { useSubmitHorizonTx } from "@/query/useSubmitHorizonTx";
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
 import { Box } from "@/components/layout/Box";
 import { PrettyJsonTransaction } from "@/components/PrettyJsonTransaction";
 import { XdrPicker } from "@/components/FormElements/XdrPicker";
 import { ValidationResponseCard } from "@/components/ValidationResponseCard";
 import { TxResponse } from "@/components/TxResponse";
-import { SdsLink } from "@/components/SdsLink";
+import { XdrLink } from "@/components/XdrLink";
 import { TransactionHashReadOnlyField } from "@/components/TransactionHashReadOnlyField";
 import { PageCard } from "@/components/layout/PageCard";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SaveToLocalStorageModal } from "@/components/SaveToLocalStorageModal";
-
+import { JsonCodeWrapToggle } from "@/components/JsonCodeWrapToggle";
 import {
   HorizonErrorResponse,
   RpcErrorResponse,
-} from "./components/ErrorResponse";
+} from "@/components/TxErrorResponse";
+import { TransactionSuccessCard } from "@/components/TransactionSuccessCard";
+import { TxHashLink } from "@/components/TxHashLink";
 
 const SUBMIT_OPTIONS = [
   {
@@ -62,7 +70,30 @@ const SUBMIT_OPTIONS = [
   },
 ];
 
-const SETTING_KEY = "submitMethod";
+// traverse the xdr to json string and check if
+// it contains a soroban operation
+const isSorobanXdr = (xdrJsonString: string) => {
+  if (!xdrJsonString) {
+    return false;
+  }
+
+  try {
+    const parsedJson = parseJsonString(xdrJsonString);
+    const operations = parsedJson?.tx?.tx?.operations || [];
+
+    return operations.some((op: any) => {
+      const body = op?.body || {};
+      return (
+        "extend_footprint_ttl" in body ||
+        "restore_footprint" in body ||
+        "invoke_host_function" in body
+      );
+    });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  } catch (e) {
+    return false;
+  }
+};
 
 export default function SubmitTransaction() {
   const { network, xdr, transaction } = useStore();
@@ -81,6 +112,8 @@ export default function SubmitTransaction() {
     "",
   );
 
+  const [isCodeWrapped, setIsCodeWrapped] = useCodeWrappedSetting();
+
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const responseSuccessEl = useRef<HTMLDivElement | null>(null);
   const responseErrorEl = useRef<HTMLDivElement | null>(null);
@@ -91,6 +124,7 @@ export default function SubmitTransaction() {
     error: submitRpcError,
     isPending: isSubmitRpcPending,
     isSuccess: isSubmitRpcSuccess,
+    isError: isSubmitRpcError,
     reset: resetSubmitRpc,
   } = useSubmitRpcTx();
 
@@ -100,6 +134,7 @@ export default function SubmitTransaction() {
     error: submitHorizonError,
     isPending: isSubmitHorizonPending,
     isSuccess: isSubmitHorizonSuccess,
+    isError: isSubmitHorizonError,
     reset: resetSubmitHorizon,
   } = useSubmitHorizonTx();
 
@@ -112,6 +147,32 @@ export default function SubmitTransaction() {
   );
   const isError = Boolean(submitRpcError || submitHorizonError);
 
+  const getXdrJson = () => {
+    const xdrType = XDR_TYPE_TRANSACTION_ENVELOPE;
+
+    if (!(isXdrInit && blob)) {
+      return null;
+    }
+
+    try {
+      const xdrJson = StellarXdr.decode(xdrType, blob);
+
+      return {
+        jsonString: xdrJson,
+        error: "",
+      };
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    } catch (e) {
+      return {
+        jsonString: "",
+        error: `Unable to decode input as ${xdrType}`,
+      };
+    }
+  };
+
+  const xdrJson = getXdrJson();
+  const isSoroban = isSorobanXdr(xdrJson?.jsonString || "");
+
   const handleClickOutside = useCallback((event: MouseEvent) => {
     if (dropdownRef?.current?.contains(event.target as Node)) {
       return;
@@ -122,7 +183,7 @@ export default function SubmitTransaction() {
 
   // Set default submit method
   useEffect(() => {
-    const localStorageMethod = localStorageSubmitMethod.get(SETTING_KEY);
+    const localStorageMethod = localStorageSettings.get(SETTINGS_SUBMIT_METHOD);
 
     if (localStorageMethod) {
       setSubmitMethod(localStorageMethod);
@@ -133,7 +194,7 @@ export default function SubmitTransaction() {
     resetSubmitState();
     // Not including resetSubmitState
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRpcAvailable]);
+  }, [isRpcAvailable, isSoroban]);
 
   // Scroll to response
   useScrollIntoView(isSuccess, responseSuccessEl);
@@ -151,6 +212,28 @@ export default function SubmitTransaction() {
       document.removeEventListener("pointerup", handleClickOutside);
     };
   }, [isDropdownVisible, handleClickOutside]);
+
+  useEffect(() => {
+    if (isSubmitRpcSuccess) {
+      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_SUCCESS, { method: "rpc" });
+    }
+
+    if (isSubmitRpcError) {
+      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, { method: "rpc" });
+    }
+  }, [isSubmitRpcError, isSubmitRpcSuccess]);
+
+  useEffect(() => {
+    if (isSubmitHorizonSuccess) {
+      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_SUCCESS, {
+        method: "horizon",
+      });
+    }
+
+    if (isSubmitHorizonError) {
+      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, { method: "horizon" });
+    }
+  }, [isSubmitHorizonError, isSubmitHorizonSuccess]);
 
   const resetSubmitState = () => {
     if (submitRpcError || submitRpcResponse) {
@@ -216,6 +299,7 @@ export default function SubmitTransaction() {
     // Adding delay to make sure the store will update
     delayedAction({
       action: () => {
+        trackEvent(TrackingEvent.TRANSACTION_SUBMIT_SIMULATE);
         router.push(Routes.SIMULATE_TRANSACTION);
       },
       delay: 200,
@@ -226,28 +310,6 @@ export default function SubmitTransaction() {
     setIsSaveTxnModalVisible(true);
   };
 
-  const getXdrJson = () => {
-    const xdrType = XDR_TYPE_TRANSACTION_ENVELOPE;
-
-    if (!(isXdrInit && blob)) {
-      return null;
-    }
-
-    try {
-      const xdrJson = StellarXdr.decode(xdrType, blob);
-
-      return {
-        jsonString: xdrJson,
-        error: "",
-      };
-    } catch (e) {
-      return {
-        jsonString: "",
-        error: `Unable to decode input as ${xdrType}`,
-      };
-    }
-  };
-
   const getButtonLabel = () => {
     return (
       SUBMIT_OPTIONS.find((s) => s.id === submitMethod)?.title ||
@@ -255,119 +317,16 @@ export default function SubmitTransaction() {
     );
   };
 
-  const xdrJson = getXdrJson();
-
   const isSubmitDisabled = !submitMethod || !blob || Boolean(xdrJson?.error);
 
-  const XdrLink = ({ xdr, type }: { xdr: string; type: string }) => (
-    <SdsLink
-      href={buildEndpointHref(Routes.VIEW_XDR, {
-        blob: xdr,
-        type: type,
-      })}
-      target="_blank"
-      isUnderline
-      variant="secondary"
-    >
-      {xdr}
-    </SdsLink>
-  );
-
   const renderSuccess = () => {
-    if (isSubmitRpcSuccess && submitRpcResponse) {
+    if (isSubmitRpcSuccess && submitRpcResponse && network.id) {
       return (
         <div ref={responseSuccessEl}>
-          <ValidationResponseCard
-            variant="success"
-            title="Transaction submitted!"
-            subtitle={`Transaction succeeded with ${submitRpcResponse.operationCount} operation(s)`}
-            note={<></>}
-            footerLeftEl={
-              IS_BLOCK_EXPLORER_ENABLED ? (
-                <>
-                  <Button
-                    size="md"
-                    variant="tertiary"
-                    onClick={() => {
-                      const BLOCK_EXPLORER_LINK =
-                        getBlockExplorerLink("stellar.expert")[network.id];
-
-                      openUrl(
-                        `${BLOCK_EXPLORER_LINK}/tx/${submitRpcResponse.hash}`,
-                      );
-                    }}
-                  >
-                    View on stellar.expert
-                  </Button>
-
-                  <Button
-                    size="md"
-                    variant="tertiary"
-                    onClick={() => {
-                      const BLOCK_EXPLORER_LINK =
-                        getBlockExplorerLink("stellarchain.io")[network.id];
-
-                      openUrl(
-                        `${BLOCK_EXPLORER_LINK}/transactions/${submitRpcResponse.hash}`,
-                      );
-                    }}
-                  >
-                    View on stellarchain.io
-                  </Button>
-                </>
-              ) : null
-            }
-            response={
-              <Box gap="xs">
-                <TxResponse
-                  data-testid="submit-tx-rpc-success-hash"
-                  label="Hash:"
-                  value={submitRpcResponse.hash}
-                />
-                <TxResponse
-                  data-testid="submit-tx-rpc-success-ledger"
-                  label="Ledger number:"
-                  value={submitRpcResponse.result.ledger}
-                />
-                <TxResponse
-                  data-testid="submit-tx-rpc-success-envelope-xdr"
-                  label="Envelope XDR:"
-                  item={
-                    <XdrLink
-                      xdr={submitRpcResponse.result.envelopeXdr
-                        .toXDR("base64")
-                        .toString()}
-                      type="TransactionEnvelope"
-                    />
-                  }
-                />
-                <TxResponse
-                  data-testid="submit-tx-rpc-success-result-xdr"
-                  label="Result XDR:"
-                  item={
-                    <XdrLink
-                      xdr={submitRpcResponse.result.resultXdr
-                        .toXDR("base64")
-                        .toString()}
-                      type="TransactionResult"
-                    />
-                  }
-                />
-                <TxResponse
-                  data-testid="submit-tx-rpc-success-result-meta-xdr"
-                  label="Result Meta XDR:"
-                  item={
-                    <XdrLink
-                      xdr={submitRpcResponse.result.resultMetaXdr
-                        .toXDR("base64")
-                        .toString()}
-                      type="TransactionMeta"
-                    />
-                  }
-                />
-                <TxResponse label="Fee:" value={submitRpcResponse.fee} />
-              </Box>
-            }
+          <TransactionSuccessCard
+            response={submitRpcResponse}
+            network={network.id}
+            isBlockExplorerEnabled={IS_BLOCK_EXPLORER_ENABLED}
           />
         </div>
       );
@@ -421,7 +380,7 @@ export default function SubmitTransaction() {
                 <TxResponse
                   data-testid="submit-tx-success-hash"
                   label="Hash:"
-                  value={submitHorizonResponse.hash}
+                  item={<TxHashLink txHash={submitHorizonResponse.hash} />}
                 />
                 <TxResponse
                   data-testid="submit-tx-success-ledger"
@@ -494,18 +453,19 @@ export default function SubmitTransaction() {
 
   return (
     <Box gap="md" data-testid="submit-tx-xdr">
-      <PageCard heading="Submit Transaction">
+      <PageHeader heading="Submit transaction" />
+      <PageCard>
         <Box gap="lg">
           <XdrPicker
             id="submit-tx-xdr"
-            label="Input a base-64 encoded TransactionEnvelope:"
+            label="Input a Base64 encoded TransactionEnvelope:"
             value={blob}
             error={xdrJson?.error || ""}
             onChange={(e) => {
               updateXdrBlob(e.target.value);
               resetSubmitState();
             }}
-            note="Enter a base-64 encoded XDR blob to decode."
+            note="Enter a Base64 encoded XDR blob to decode."
             hasCopyButton
           />
 
@@ -572,8 +532,8 @@ export default function SubmitTransaction() {
                           toggleDropdown(false);
                           resetSubmitState();
 
-                          localStorageSubmitMethod.set({
-                            key: SETTING_KEY,
+                          localStorageSettings.set({
+                            key: SETTINGS_SUBMIT_METHOD,
                             value: s.id,
                           });
                         }}
@@ -630,12 +590,21 @@ export default function SubmitTransaction() {
                 >
                   Transaction Envelope
                 </Text>
-                <div className="PageBody__content PageBody__scrollable">
+                <div className="PageBody__content PageBody__content--border-only PageBody__scrollable">
                   <PrettyJsonTransaction
-                    json={JSON.parse(xdrJson.jsonString)}
+                    json={parseJsonString(xdrJson.jsonString)}
                     xdr={blob}
+                    isCodeWrapped={isCodeWrapped}
                   />
                 </div>
+                <Box gap="md" direction="row" align="center">
+                  <JsonCodeWrapToggle
+                    isChecked={isCodeWrapped}
+                    onChange={(isChecked) => {
+                      setIsCodeWrapped(isChecked);
+                    }}
+                  />
+                </Box>
               </Box>
             ) : null}
           </>
@@ -660,6 +629,7 @@ export default function SubmitTransaction() {
         }}
         onUpdate={(updatedItems) => {
           localStorageSavedTransactions.set(updatedItems);
+          trackEvent(TrackingEvent.TRANSACTION_SUBMIT_SAVE);
         }}
       />
     </Box>

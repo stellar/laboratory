@@ -1,0 +1,244 @@
+import { baseURL } from "../../playwright.config";
+import { test, expect, Page } from "@playwright/test";
+import { MOCK_LOCAL_STORAGE } from "./mock/localStorage";
+
+test.describe("Saved Transactions Page", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(`${baseURL}/transaction/saved`);
+  });
+
+  test("Loads", async ({ page }) => {
+    await expect(page.locator("h1")).toHaveText("Saved transactions");
+  });
+
+  test("Empty message", async ({ page }) => {
+    const container = page.getByTestId("saved-transactions-container");
+
+    await expect(
+      container.getByText(
+        "There are no saved transactions on Testnet network.",
+      ),
+    ).toBeVisible();
+  });
+
+  test.describe("Saved transactions", () => {
+    // Setting page context to share among all the tests in this section to keep
+    // local storage data
+    let pageContext: Page;
+
+    test.beforeEach(async ({ browser }) => {
+      const browserContext = await browser.newContext({
+        storageState: MOCK_LOCAL_STORAGE,
+      });
+      pageContext = await browserContext.newPage();
+      await pageContext.goto(`${baseURL}/transaction/saved`);
+    });
+
+    test("Loads", async () => {
+      await expect(
+        pageContext.getByText(
+          "There are no saved transactions on Testnet network.",
+        ),
+      ).toBeHidden();
+
+      const txItems = pageContext.getByTestId("saved-transactions-item");
+
+      await expect(txItems).toHaveCount(4);
+    });
+
+    test("[Classic] Submit item", async () => {
+      // Items are sorted by most recent first
+      const submitItem = pageContext
+        .getByTestId("saved-transactions-item")
+        .nth(3);
+
+      await expect(
+        submitItem.getByTestId("saved-transactions-name"),
+      ).toHaveValue("Submit Create Account Tx");
+      await expect(
+        submitItem.getByText("Last saved Dec 3, 2024, 8:58 PM UTC"),
+      ).toBeVisible();
+
+      // Edit name
+      await submitItem.getByTestId("saved-transactions-edit").click();
+
+      await expect(
+        pageContext.getByText("Edit saved transaction", { exact: true }),
+      ).toBeVisible();
+
+      const newName = "Submit Create Account Tx New";
+
+      await pageContext.getByLabel("Name").fill(newName);
+      await pageContext.getByText("Save", { exact: true }).click();
+
+      // Renaming updates the timestamp, so the item moves to the top
+      const renamedItem = pageContext
+        .getByTestId("saved-transactions-item")
+        .first();
+
+      await expect(
+        renamedItem.getByTestId("saved-transactions-name"),
+      ).toHaveValue(newName);
+
+      // View in submitter — navigates to build flow at submit step
+      await renamedItem.getByText("View in submitter").click();
+      await pageContext.waitForURL("**/transaction/build");
+
+      await expect(pageContext.locator("h1")).toHaveText("Submit transaction");
+      await expect(pageContext.getByLabel("Transaction hash")).toHaveValue(
+        "510b76e2cb10e73b05eae02628421d832d340bde5c6c013b11f1a598806b4a3a",
+      );
+    });
+
+    test("Build item", async () => {
+      const buildItem = pageContext
+        .getByTestId("saved-transactions-item")
+        .nth(2);
+
+      await expect(
+        buildItem.getByTestId("saved-transactions-name"),
+      ).toHaveValue("Create Account + Payment Tx");
+
+      const ops = buildItem.getByTestId("saved-transactions-op");
+
+      await expect(ops.nth(0)).toHaveValue("Create account");
+      await expect(ops.nth(1)).toHaveValue("Payment");
+
+      await expect(
+        buildItem.getByText("Last saved Dec 3, 2024, 8:59 PM UTC"),
+      ).toBeVisible();
+
+      // View in builder
+      await buildItem.getByText("View in builder", { exact: true }).click();
+      await pageContext.waitForURL("**/transaction/build");
+
+      await expect(pageContext.locator("h1")).toHaveText("Build transaction");
+
+      // Params
+      await expect(
+        pageContext.getByLabel("Source account").first(),
+      ).toHaveValue("GA46LGGOLXJY5OSX6N4LHV4MWDFXNGLK76I4NDNKKYAXRRSKI5AJGMXG");
+      await expect(
+        pageContext.getByLabel("Transaction Sequence Number"),
+      ).toHaveValue("3668692344766465");
+
+      // Operations
+      await expect(
+        pageContext.getByTestId("build-transaction-operation-0"),
+      ).toBeVisible();
+      await expect(
+        pageContext.getByTestId("build-transaction-operation-1"),
+      ).toBeVisible();
+
+      // XDR
+      await expect(
+        pageContext
+          .getByTestId("build-transaction-envelope-xdr")
+          .getByText("XDR")
+          .locator("+ div"),
+      ).toHaveText(
+        "AAAAAgAAAAA55ZjOXdOOulfzeLPXjLDLdplq/5HGjapWAXjGSkdAkwAAAMgADQioAAAAAQAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAPhdN05mkM4xHi+T01SNgtsaiwQnrlbvzEup1jqlpjEnAAAAAlQL5AAAAAAAAAAAAQAAAAD4XTdOZpDOMR4vk9NUjYLbGosEJ65W78xLqdY6paYxJwAAAAAAAAAAO5rKAAAAAAAAAAAA",
+      );
+    });
+
+    test("[Soroban] Submit item", async () => {
+      await pageContext.waitForSelector(
+        '[data-testid="saved-transactions-item"]',
+      );
+      const items = pageContext.getByTestId("saved-transactions-item");
+
+      const submitItem = items.first();
+      await expect(submitItem).toBeVisible();
+
+      const nameInput = submitItem.getByTestId("saved-transactions-name");
+      await expect(nameInput).toBeVisible();
+
+      await expect(nameInput).toHaveValue("Extend TTL");
+      await expect(
+        submitItem.getByText("Last saved Jan 17, 2025, 9:13 PM UTC"),
+      ).toBeVisible();
+
+      // Edit name
+      await submitItem.getByTestId("saved-transactions-edit").click();
+
+      await expect(
+        pageContext.getByText("Edit saved transaction", { exact: true }),
+      ).toBeVisible();
+
+      const newName = "Extend TTL New";
+
+      await pageContext.getByLabel("Name").fill(newName);
+      await pageContext.getByText("Save", { exact: true }).click();
+
+      await expect(nameInput).toHaveValue(newName);
+
+      // View in submitter — navigates to build flow at submit step
+      await submitItem.getByText("View in submitter").click();
+      await pageContext.waitForURL("**/transaction/build");
+
+      await expect(pageContext.locator("h1")).toHaveText("Submit transaction");
+      await expect(pageContext.getByLabel("Transaction hash")).toHaveValue(
+        "77bba537ae20e1011737604224f70215445c23ee5851b42824711c8bc80f527f",
+      );
+    });
+
+    test("[Soroban] Build item", async () => {
+      const buildItem = pageContext
+        .getByTestId("saved-transactions-item")
+        .nth(1);
+
+      await expect(
+        buildItem.getByTestId("saved-transactions-name"),
+      ).toHaveValue("Extend to TTL");
+
+      const ops = buildItem.getByTestId("saved-transactions-op");
+
+      await expect(ops.nth(0)).toHaveValue("Extend footprint TTL");
+
+      await expect(
+        buildItem.getByText("Last saved Jan 17, 2025, 7:54 PM UTC"),
+      ).toBeVisible();
+
+      // Click the button
+      await buildItem.getByText("View in builder", { exact: true }).click();
+
+      // Wait for navigation
+      await pageContext.waitForURL("**/transaction/build");
+
+      // Params
+      await expect(
+        pageContext.getByLabel("Source account").first(),
+      ).toHaveValue("GB7EZPIHFYQCG2TTCGPSPKWKC36CF35YO5MDM5S5LTAPRNKRSARIHWGG");
+      await expect(
+        pageContext.getByLabel("Transaction Sequence Number"),
+      ).toHaveValue("1727208213184537");
+
+      const sorobanOperation = pageContext.getByTestId(
+        "build-soroban-transaction-operation",
+      );
+      await expect(sorobanOperation.getByLabel("Operation type")).toHaveValue(
+        "extend_footprint_ttl",
+      );
+
+      // Operations
+      await expect(
+        pageContext.getByTestId("build-soroban-transaction-operation"),
+      ).toBeVisible();
+
+      // With the new implementation, extend_footprint_ttl uses Ledger Key XDR
+      await expect(sorobanOperation.getByLabel("Ledger Key XDR")).toHaveValue(
+        "AAAABgAAAAEg/u86MzPrVcpNrsFUa84T82Kss8DLAE9ZMxLqhM22HwAAABAAAAABAAAAAgAAAA8AAAAHQ291bnRlcgAAAAASAAAAAAAAAAB+TL0HLiAjanMRnyeqyhb8Iu+4d1g2dl1cwPi1UZAigwAAAAE=",
+      );
+      await expect(pageContext.getByLabel("Extend To")).toHaveValue("30000");
+    });
+
+    test("Delete transaction", async () => {
+      const txItem = pageContext.getByTestId("saved-transactions-item").first();
+
+      await txItem.locator(".Button--error").click();
+
+      const txItems = pageContext.getByTestId("saved-transactions-item");
+      await expect(txItems).toHaveCount(3);
+    });
+  });
+});

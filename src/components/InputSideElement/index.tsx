@@ -8,6 +8,7 @@ type InputSideElementProps = (
       disabled?: undefined;
       title?: undefined;
       icon?: undefined;
+      iconPosition?: undefined;
     }
   | {
       variant: "button";
@@ -15,6 +16,7 @@ type InputSideElementProps = (
       disabled?: boolean;
       title?: string;
       icon?: React.ReactNode;
+      iconPosition?: "left" | "right";
     }
 ) & {
   children?: string;
@@ -33,6 +35,7 @@ export const InputSideElement = ({
   isLoading,
   addlClassName,
   icon,
+  iconPosition,
   ...props
 }: InputSideElementProps) => {
   if (variant === "text") {
@@ -52,6 +55,7 @@ export const InputSideElement = ({
       {...props}
     >
       <Button
+        type="button"
         size="md"
         variant="tertiary"
         onClick={onClick}
@@ -59,6 +63,7 @@ export const InputSideElement = ({
         title={title}
         isLoading={isLoading}
         icon={icon}
+        iconPosition={iconPosition}
       >
         {children}
       </Button>

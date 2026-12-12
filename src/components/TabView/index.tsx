@@ -11,29 +11,37 @@ type Tab = {
   id: string;
   label: string;
   content: React.ReactNode;
+  isDisabled?: boolean;
 };
 
 type TabViewProps = {
-  heading: TabViewHeadingProps;
+  heading?: TabViewHeadingProps;
   tab1: Tab;
   tab2: Tab;
   tab3?: Tab;
   tab4?: Tab;
   tab5?: Tab;
   tab6?: Tab;
+  tab7?: Tab;
+  tab8?: Tab;
+  tab9?: Tab;
+  tab10?: Tab;
   onTabChange: (id: string) => void;
   activeTabId: string;
+  rightElement?: React.ReactNode;
 };
 
 export const TabView = ({
   heading,
   onTabChange,
   activeTabId,
+  rightElement,
   ...tabs
 }: TabViewProps) => {
   const tabItems = Object.values(tabs).map((t) => ({
     id: t.id,
     label: t.label,
+    isDisabled: t.isDisabled,
   }));
 
   const tabContent = Object.values(tabs).map((t) => ({
@@ -42,10 +50,10 @@ export const TabView = ({
   }));
 
   return (
-    <Box gap="md" addlClassName="TabView">
-      <div className="TabView__heading">
-        <TabViewHeading {...heading} />
+    <Box gap="lg" addlClassName="TabView">
+      {heading ? <TabViewHeading {...heading} /> : null}
 
+      <div className="TabView__heading">
         <div className="TabView__tabContainer">
           <Tabs
             tabs={tabItems}
@@ -53,17 +61,19 @@ export const TabView = ({
             onChange={onTabChange}
           />
         </div>
+
+        {rightElement ? (
+          <div className="TabView__rightElement">{rightElement}</div>
+        ) : null}
       </div>
 
-      <Box gap="md">
-        <div className="TabView__content">
-          {tabContent.map((tc) => (
-            <div key={tc.id} data-is-active={activeTabId === tc.id}>
-              {tc.content}
-            </div>
-          ))}
-        </div>
-      </Box>
+      <div className="TabView__content">
+        {tabContent.map((tc) => (
+          <div key={tc.id} data-is-active={activeTabId === tc.id}>
+            {activeTabId === tc.id ? tc.content : null}
+          </div>
+        ))}
+      </div>
     </Box>
   );
 };

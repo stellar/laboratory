@@ -15,6 +15,7 @@ import { AssetMultiPicker } from "@/components/FormElements/AssetMultiPicker";
 import { FiltersPicker } from "@/components/FormElements/FiltersPicker";
 import { MultiLedgerEntriesPicker } from "@/components/FormElements/XdrLedgerKeyPicker";
 import { ConfigSettingIdPicker } from "@/components/FormElements/ConfigSettingIdPicker";
+import { RadioPicker } from "@/components/RadioPicker";
 
 import { parseJsonString } from "@/helpers/parseJsonString";
 import { removeLeadingZeroes } from "@/helpers/removeLeadingZeroes";
@@ -32,6 +33,8 @@ type TemplateRenderProps = {
   error: string | undefined;
   onChange: (val: any) => void;
   isRequired?: boolean;
+  disabled?: boolean;
+  isReadOnly?: boolean;
 };
 
 type TemplateRenderAssetProps = {
@@ -45,6 +48,8 @@ type TemplateRenderAssetProps = {
       | undefined,
   ) => void;
   isRequired?: boolean;
+  disabled?: boolean;
+  isReadOnly?: boolean;
 };
 
 type TemplateRenderAssetMultiProps = {
@@ -96,6 +101,8 @@ export const formComponentTemplateEndpoints = (
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: validate.getPublicKeyError,
@@ -116,6 +123,8 @@ export const formComponentTemplateEndpoints = (
             includeSingleLiquidityPoolShare={
               custom?.includeSingleLiquidityPoolShare
             }
+            disabled={templ.disabled || templ.isReadOnly}
+            hasCopyButton={templ.isReadOnly}
           />
         ),
         validate: validate.getAssetError,
@@ -126,11 +135,12 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Asset Code"
+            label="Asset code"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled}
           />
         ),
         validate: validate.getAssetCodeError,
@@ -141,11 +151,12 @@ export const formComponentTemplateEndpoints = (
           <PubKeyPicker
             key={id}
             id={id}
-            label="Asset Issuer"
+            label="Asset issuer"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled}
           />
         ),
         validate: validate.getPublicKeyError,
@@ -157,7 +168,7 @@ export const formComponentTemplateEndpoints = (
             key={id}
             assetInput={custom?.assetInput}
             id={id}
-            label="Base Asset"
+            label="Base asset"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={parseJsonString(templ.value)}
             error={templ.error}
@@ -191,7 +202,7 @@ export const formComponentTemplateEndpoints = (
             key={id}
             assetInput={custom?.assetInput}
             id={id}
-            label="Buying Asset"
+            label="Buying asset"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={parseJsonString(templ.value)}
             error={templ.error}
@@ -208,11 +219,13 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Claimable Balance ID"
+            label="Claimable balance ID"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: null,
@@ -241,6 +254,7 @@ export const formComponentTemplateEndpoints = (
             value={templ.value || ""}
             error={templ.error}
             onChange={templ?.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
           />
         ),
         validate: null,
@@ -251,6 +265,8 @@ export const formComponentTemplateEndpoints = (
           value: string | undefined;
           error: string | undefined;
           onChange: (val: any) => void;
+          disabled?: boolean;
+          isReadOnly?: boolean;
         }) => (
           <TextPicker
             key={id}
@@ -260,6 +276,8 @@ export const formComponentTemplateEndpoints = (
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: validate.getContractIdError,
@@ -271,7 +289,7 @@ export const formComponentTemplateEndpoints = (
             key={id}
             assetInput={custom?.assetInput}
             id={id}
-            label="Counter Asset"
+            label="Counter asset"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={parseJsonString(templ.value)}
             error={templ.error}
@@ -301,14 +319,18 @@ export const formComponentTemplateEndpoints = (
           value: string | undefined;
           error: string | undefined;
           onChange: (val: any) => void;
+          disabled?: boolean;
+          isReadOnly?: boolean;
         }) => (
           <TextPicker
             key={id}
             id={id}
-            label="Data Name"
+            label="Data name"
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: null,
@@ -334,7 +356,7 @@ export const formComponentTemplateEndpoints = (
           <PubKeyPicker
             key={id}
             id={id}
-            label="Destination Account"
+            label="Destination account"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -349,7 +371,7 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Destination Amount"
+            label="Destination amount"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value ? removeLeadingZeroes(templ.value) : ""}
             error={templ.error}
@@ -365,7 +387,7 @@ export const formComponentTemplateEndpoints = (
             key={id}
             assetInput={custom?.assetInput}
             id={id}
-            label="Destination Asset"
+            label="Destination asset"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={parseJsonString(templ.value)}
             error={templ.error}
@@ -381,7 +403,7 @@ export const formComponentTemplateEndpoints = (
           <AssetMultiPicker
             key={id}
             id={id}
-            label="Destination Assets"
+            label="Destination assets"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             assetInput="issued"
             values={templ.values}
@@ -397,25 +419,25 @@ export const formComponentTemplateEndpoints = (
           value: string | undefined;
           error: string | undefined;
           onChange: (val: any) => void;
+          disabled?: boolean;
+          isReadOnly?: boolean;
         }) => (
-          <Select
+          <RadioPicker
             key={id}
             id={`${id}-type`}
-            fieldSize="md"
             label="Durability"
-            value={templ.value || ""}
+            selectedOption={templ.value || ""}
             onChange={templ.onChange}
-          >
-            <option value="">Select a durability</option>
-            {[
-              { id: "temporary", label: "Temporary" },
+            disabledOptions={
+              templ.disabled || templ.isReadOnly
+                ? ["persistent", "temporary"]
+                : []
+            }
+            options={[
               { id: "persistent", label: "Persistent" },
-            ].map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </Select>
+              { id: "temporary", label: "Temporary" },
+            ]}
+          />
         ),
         validate: null,
       };
@@ -425,7 +447,7 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="End Time"
+            label="End time"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -454,22 +476,35 @@ export const formComponentTemplateEndpoints = (
           value: string | undefined;
           error: string | undefined;
           onChange: (val: any) => void;
+          disabled?: boolean;
+          isReadOnly?: boolean;
         }) => (
           <Textarea
+            hasCopyButton={Boolean(templ.value && templ.isReadOnly)}
             fieldSize="md"
             key={id}
             id={id}
-            label="Key"
-            placeholder="Ex: 67260c4c1807b262ff851b0a3fe141194936bb0215b2f77447f1df11998eabb9"
-            // @TODO we should display an input for each value
-            // hotfix: sanitizing value from backlashes and extra quotes
+            label="Key (ScVal)"
+            rows={10}
+            placeholder={`{
+              "vec": [
+                {
+                  "symbol": "Balance"
+                },
+                {
+                  "address": "CDGAH7TU7UH3BXGYXRIXLJX63LYRIF6APZPIG64ZAW3NNDCPJ7AAWVTZ"
+                }
+              ]
+            }`}
+            // Convert object to string if needed
             value={
-              JSON.stringify(templ.value)
-                .replace(/\\/g, "")
-                .replace(/^"+|"+$/g, "") || ""
+              typeof templ.value === "object"
+                ? JSON.stringify(templ.value, null, 2)
+                : templ.value || ""
             }
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
           />
         ),
         validate: null,
@@ -480,7 +515,7 @@ export const formComponentTemplateEndpoints = (
           <PositiveIntPicker
             key={id}
             id={id}
-            label="Ledger Sequence"
+            label="Ledger sequence"
             placeholder="Ex: 1714814"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
@@ -496,7 +531,23 @@ export const formComponentTemplateEndpoints = (
           <LedgerSeqPicker
             key={id}
             id={id}
-            label="Start Ledger Sequence"
+            label="Start ledger sequence"
+            placeholder="Ex: 1714814"
+            labelSuffix={!templ.isRequired ? "optional" : undefined}
+            value={templ.value || ""}
+            error={templ.error}
+            onChange={templ.onChange}
+          />
+        ),
+        validate: validate.getPositiveIntError,
+      };
+    case "endLedger":
+      return {
+        render: (templ: TemplateRenderProps) => (
+          <PositiveIntPicker
+            key={id}
+            id={id}
+            label="End ledger sequence"
             placeholder="Ex: 1714814"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
@@ -526,12 +577,14 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Liquidity Pool ID"
+            label="Liquidity pool ID"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
-            placeholder="Ex: 67260c4c1807b262ff851b0a3fe141194936bb0215b2f77447f1df11998eabb9"
+            placeholder="Ex: LBTSMDCMDAD3EYX7QUNQUP7BIEMUSNV3AIK3F53UI7Y56EMZR2V3SREB"
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: null,
@@ -547,6 +600,8 @@ export const formComponentTemplateEndpoints = (
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: null,
@@ -624,6 +679,8 @@ export const formComponentTemplateEndpoints = (
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: validate.getPublicKeyError,
@@ -652,7 +709,7 @@ export const formComponentTemplateEndpoints = (
             key={id}
             assetInput={custom?.assetInput}
             id={id}
-            label="Selling Asset"
+            label="Selling asset"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={parseJsonString(templ.value)}
             error={templ.error}
@@ -683,7 +740,7 @@ export const formComponentTemplateEndpoints = (
           <PubKeyPicker
             key={id}
             id={id}
-            label="Source Account"
+            label="Source account"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -698,7 +755,7 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Source Amount"
+            label="Source amount"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value ? removeLeadingZeroes(templ.value) : ""}
             error={templ.error}
@@ -714,7 +771,7 @@ export const formComponentTemplateEndpoints = (
             key={id}
             id={id}
             assetInput={custom?.assetInput}
-            label="Source Asset"
+            label="Source asset"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={parseJsonString(templ.value)}
             error={templ.error}
@@ -730,7 +787,7 @@ export const formComponentTemplateEndpoints = (
           <AssetMultiPicker
             key={id}
             id={id}
-            label="Source Assets"
+            label="Source assets"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             assetInput="issued"
             values={templ.values}
@@ -761,7 +818,7 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Starting Balance"
+            label="Starting balance"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value ? removeLeadingZeroes(templ.value) : ""}
             error={templ.error}
@@ -776,7 +833,7 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Start Time"
+            label="Start time"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error}
@@ -791,7 +848,7 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Transaction Hash"
+            label="Transaction hash"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             placeholder="Ex: 3389e9f0f1a65f19736cacf544c2e825313e8447f569233bb8db39aa607c8889"
             value={templ.value || ""}
@@ -807,7 +864,7 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="WASM Hash"
+            label="Wasm hash"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             placeholder="Ex: f5c9668827b4783e1f87a7f6b7406f6c426b72e82f114654a724713e4e6c0de4"
             value={templ.value || ""}
@@ -823,12 +880,14 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="WASM Hash"
+            label="Wasm hash"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             placeholder="Ex: 3389e9f0f1a65f19736cacf544c2e825313e8447f569233bb8db39aa607c8889"
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: validate.getTransactionHashError,
@@ -840,12 +899,14 @@ export const formComponentTemplateEndpoints = (
           <TextPicker
             key={id}
             id={id}
-            label="Key Hash"
+            label="Key hash"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             placeholder="Ex: 3389e9f0f1a65f19736cacf544c2e825313e8447f569233bb8db39aa607c8889"
             value={templ.value || ""}
             error={templ.error}
             onChange={templ.onChange}
+            disabled={templ.disabled || templ.isReadOnly}
+            copyButton={templ.isReadOnly ? { position: "right" } : undefined}
           />
         ),
         validate: validate.getTransactionHashError,
@@ -856,7 +917,7 @@ export const formComponentTemplateEndpoints = (
           <XdrPicker
             key={id}
             id={id}
-            label="Transaction Envelope XDR"
+            label="Transaction envelope XDR"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
             error={templ.error?.result === "error" ? templ.error?.message : ""}
@@ -874,6 +935,7 @@ export const formComponentTemplateEndpoints = (
               id={id}
               value={parseJsonString(templ.value)}
               onChange={templ?.onChange}
+              allowMultiple
             />
           );
         },
@@ -898,7 +960,7 @@ export const formComponentTemplateEndpoints = (
           <PositiveIntPicker
             key={id}
             id={id}
-            label="Resource Config - Instruction Leeway"
+            label="Resource config - instruction leeway"
             placeholder="Ex: 1714814"
             labelSuffix={!templ.isRequired ? "optional" : undefined}
             value={templ.value || ""}
@@ -915,20 +977,41 @@ export const formComponentTemplateEndpoints = (
           error: string | undefined;
           onChange: (val: any) => void;
         }) => (
+          <RadioPicker
+            key={id}
+            id={`${id}-type`}
+            label="XDR format"
+            selectedOption={templ.value || ""}
+            onChange={templ.onChange}
+            options={[
+              { id: "base64", label: "Base64" },
+              { id: "json", label: "JSON" },
+            ]}
+          />
+        ),
+        validate: null,
+      };
+    case "authMode":
+      return {
+        render: (templ: {
+          value: string | undefined;
+          error: string | undefined;
+          onChange: (val: any) => void;
+        }) => (
           <Select
             key={id}
             id={id}
             fieldSize="md"
-            label="XDR Format"
+            label="Auth mode"
+            labelSuffix="optional"
             value={templ.value || ""}
             onChange={templ.onChange}
           >
-            <option id="base64" value="base64">
-              base64
-            </option>
-            <option id="json" value="json">
-              json
-            </option>
+            {["none", "enforce", "record", "record_allow_nonroot"].map((i) => (
+              <option key={i} id={i} value={i === "none" ? "" : i}>
+                {i}
+              </option>
+            ))}
           </Select>
         ),
         validate: null,

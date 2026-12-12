@@ -7,6 +7,8 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 
+import { getPublicKey } from "@/helpers/getPublicKey";
+
 export const fetchTxSignatures = async ({
   txXdr,
   networkUrl,
@@ -19,7 +21,7 @@ export const fetchTxSignatures = async ({
   headers: NetworkHeaders;
 }) => {
   try {
-    let tx = TransactionBuilder.fromXDR(txXdr, networkPassphrase);
+    let tx = TransactionBuilder.fromXdr(txXdr, networkPassphrase);
 
     type SourceAccount = {
       [key: string]: {
@@ -29,10 +31,10 @@ export const fetchTxSignatures = async ({
       }[];
     };
 
-    type GroupedSignature = [{ sig: Buffer }[], Buffer];
+    type GroupedSignature = [{ sig: Uint8Array }[], Uint8Array];
 
     type SigObj = {
-      sig: Buffer;
+      sig: Uint8Array;
       isValid?: boolean;
     };
 
@@ -45,25 +47,25 @@ export const fetchTxSignatures = async ({
 
     // Inner transaction
     if (tx instanceof FeeBumpTransaction) {
-      sourceAccounts[convertMuxedAccountToEd25519Account(tx.feeSource)] = [];
+      sourceAccounts[getPublicKey(tx.feeSource)] = [];
       groupedSignatures.push([
-        tx.signatures.map((x) => ({ sig: x.signature() })),
+        tx.signatures.map((x) => ({ sig: x.signature.toBytes() })),
         tx.hash(),
       ]);
 
       tx = tx.innerTransaction;
     }
 
-    sourceAccounts[convertMuxedAccountToEd25519Account(tx.source)] = [];
+    sourceAccounts[getPublicKey(tx.source)] = [];
 
     tx.operations.forEach((op) => {
       if (op.source) {
-        sourceAccounts[convertMuxedAccountToEd25519Account(op.source)] = [];
+        sourceAccounts[getPublicKey(op.source)] = [];
       }
     });
 
     groupedSignatures.push([
-      tx.signatures.map((x) => ({ sig: x.signature() })),
+      tx.signatures.map((x) => ({ sig: x.signature.toBytes() })),
       tx.hash(),
     ]);
 
@@ -77,13 +79,26 @@ export const fetchTxSignatures = async ({
         const res = await fetch(`${networkUrl}/accounts/${srcAccount}`, {
           headers,
         });
+
+        if (!res.ok) {
+          // Showing console warning for accounts that don’t exist
+          if (res.status !== 404) {
+            console.warn(
+              `Failed to fetch account ${srcAccount}: HTTP ${res.status}`,
+            );
+          }
+          continue;
+        }
+
         const resJson = await res.json();
 
         if (sourceAccounts[srcAccount] && resJson?.signers) {
           sourceAccounts[srcAccount] = resJson.signers;
         }
       } catch (e) {
-        // Do nothing
+        // Console warning for errors, we don't want to interrupt checking other
+        // signatures
+        console.warn(`Error fetching account ${srcAccount}:`, e);
       }
     }
 
@@ -113,7 +128,9 @@ export const fetchTxSignatures = async ({
               const hashXSigner = StrKey.decodeSha256Hash(signer.key);
               // eslint-disable-next-line no-case-declarations
               const hashXSignature = hash(sigObj.sig);
-              isValid = hashXSigner.equals(hashXSignature);
+              isValid = Buffer.from(hashXSigner).equals(
+                Buffer.from(hashXSignature),
+              );
               break;
             case "ed25519_public_key":
               // eslint-disable-next-line no-case-declarations
@@ -136,12 +153,7 @@ export const fetchTxSignatures = async ({
 
       return result;
     }, []);
-  } catch (e) {
-    return [];
+  } catch (e: any) {
+    throw e.message;
   }
-};
-
-const convertMuxedAccountToEd25519Account = (account: string) => {
-  // TODO: handle muxed account
-  return account;
 };

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import {
   Text,
-  Alert,
+  Notification,
   Link,
   Loader,
   Button,
@@ -12,13 +12,12 @@ import {
 } from "@stellar/design-system";
 import { TransactionBuilder } from "@stellar/stellar-sdk";
 import { useQueryClient } from "@tanstack/react-query";
-import { stringify } from "lossless-json";
 
 import { useLatestTxn } from "@/query/useLatestTxn";
 import { XDR_TYPE_TRANSACTION_ENVELOPE } from "@/constants/settings";
 
 import { Box } from "@/components/layout/Box";
-import { SdsLink } from "@/components/SdsLink";
+
 import { XdrPicker } from "@/components/FormElements/XdrPicker";
 import { XdrTypeSelect } from "@/components/XdrTypeSelect";
 import { PrettyJsonTransaction } from "@/components/PrettyJsonTransaction";
@@ -26,20 +25,32 @@ import { TransactionHashReadOnlyField } from "@/components/TransactionHashReadOn
 import { LabelHeading } from "@/components/LabelHeading";
 import { CopyJsonPayloadButton } from "@/components/CopyJsonPayloadButton";
 import { PageCard } from "@/components/layout/PageCard";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { JsonCodeWrapToggle } from "@/components/JsonCodeWrapToggle";
 
-import * as StellarXdr from "@/helpers/StellarXdr";
-import { parseToLosslessJson } from "@/helpers/parseToLosslessJson";
 import { delayedAction } from "@/helpers/delayedAction";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
+import { prettifyJsonString } from "@/helpers/prettifyJsonString";
+import { decodeXdr } from "@/helpers/decodeXdr";
+import { openUrl } from "@/helpers/openUrl";
+
 import { useIsXdrInit } from "@/hooks/useIsXdrInit";
+import { useCodeWrappedSetting } from "@/hooks/useCodeWrappedSetting";
+import { useDebouncedTrackEvent } from "@/hooks/useDebouncedTrackEvent";
 import { useStore } from "@/store/useStore";
+
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+
 import { AnyObject } from "@/types/types";
+
+import { renderViewXdrInfoMessage } from "../components/renderViewXdrInfoMessage";
 
 export default function ViewXdr() {
   const { xdr, network } = useStore();
   const { updateXdrBlob, updateXdrType, resetXdr } = xdr;
 
   const isXdrInit = useIsXdrInit();
+  const [isCodeWrapped, setIsCodeWrapped] = useCodeWrappedSetting();
 
   const {
     data: latestTxn,
@@ -48,82 +59,55 @@ export default function ViewXdr() {
     isFetching: isLatestTxnFetching,
     isLoading: isLatestTxnLoading,
     refetch: fetchLatestTxn,
-  } = useLatestTxn(network.horizonUrl, getNetworkHeaders(network, "horizon"));
+  } = useLatestTxn(network.rpcUrl, getNetworkHeaders(network, "rpc"), [
+    "xdr",
+    "latestTxn",
+  ]);
 
   const queryClient = useQueryClient();
 
   useEffect(() => {
     if (isLatestTxnSuccess && latestTxn) {
-      updateXdrBlob(latestTxn);
+      updateXdrBlob(latestTxn.envelope_xdr);
       updateXdrType(XDR_TYPE_TRANSACTION_ENVELOPE);
     }
   }, [isLatestTxnSuccess, latestTxn, updateXdrBlob, updateXdrType]);
 
   const isFetchingLatestTxn = isLatestTxnFetching || isLatestTxnLoading;
 
-  const maybeStreamXdr = (
-    xdrType: string,
-    xdrString: string,
-    originalError: any,
-  ) => {
-    try {
-      const streamXdrJson = StellarXdr.decode_stream(xdrType, xdrString);
+  const xdrJsonDecoded = decodeXdr({
+    xdrType: xdr.type,
+    xdrBlob: xdr.blob,
+    isReady: isXdrInit,
+  });
 
-      return {
-        jsonString: JSON.stringify(streamXdrJson),
-        jsonArray: streamXdrJson.map((s) => parseToLosslessJson(s)),
-        error: "",
-      };
-    } catch (e) {
-      // If the stream fails, assume that the XDR is invalid and return the original error.
-      return {
-        jsonString: "",
-        error: `Unable to decode input as ${xdrType}: ${originalError}. Select another XDR type.`,
-      };
-    }
-  };
-
-  const xdrDecodeJson = () => {
-    if (!(isXdrInit && xdr.blob && xdr.type)) {
-      return null;
-    }
-
-    try {
-      const xdrJson = StellarXdr.decode(xdr.type, xdr.blob);
-
-      return {
-        jsonString: xdrJson,
-        jsonArray: [parseToLosslessJson(xdrJson)],
-        error: "",
-      };
-    } catch (e) {
-      // It's possible that the XDR is a stream
-      return maybeStreamXdr(xdr.type, xdr.blob, e);
-    }
-  };
-
-  const xdrJsonDecoded = xdrDecodeJson();
+  // Track the decode result once the input settles, not on every render.
+  useDebouncedTrackEvent(
+    {
+      event: xdrJsonDecoded
+        ? {
+            success: TrackingEvent.XDR_TO_JSON_SUCCESS,
+            stream: TrackingEvent.XDR_TO_JSON_STREAM_SUCCESS,
+            error: TrackingEvent.XDR_TO_JSON_ERROR,
+          }[xdrJsonDecoded.outcome]
+        : null,
+      properties: { xdrType: xdr.type },
+    },
+    [xdr.blob, xdr.type, isXdrInit],
+  );
 
   const txnFromXdr = () => {
     try {
       return xdrJsonDecoded?.jsonString
-        ? TransactionBuilder.fromXDR(xdr.blob, network.passphrase)
+        ? TransactionBuilder.fromXdr(xdr.blob, network.passphrase)
         : null;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (e) {
       return null;
     }
   };
 
   const txn = txnFromXdr();
-
-  const prettifyJsonString = (jsonString: string): string => {
-    try {
-      const parsedJson = parseToLosslessJson(jsonString);
-      return stringify(parsedJson, null, 2) || "";
-    } catch (e) {
-      return jsonString;
-    }
-  };
 
   const renderClaimableBalanceIds = () => {
     if (!txn) {
@@ -194,14 +178,13 @@ export default function ViewXdr() {
             <span className="PrettyJson__expandSize">{`${jsonArray.length} items`}</span>
           </div>
           {jsonArray.map((j, index) => (
-            <>
-              <PrettyJsonTransaction
-                // Using index here because we can't get something unique from the JSON
-                key={`pretty-json-${index}`}
-                json={j}
-                xdr={xdr}
-              />
-            </>
+            <PrettyJsonTransaction
+              // Using index here because we can't get something unique from the JSON
+              key={`pretty-json-${index}`}
+              json={j}
+              xdr={xdr}
+              isCodeWrapped={isCodeWrapped}
+            />
           ))}
           <span className="PrettyJson__bracket">]</span>
         </div>
@@ -209,7 +192,13 @@ export default function ViewXdr() {
     }
 
     if (jsonArray.length === 1) {
-      return <PrettyJsonTransaction json={jsonArray[0]} xdr={xdr} />;
+      return (
+        <PrettyJsonTransaction
+          json={jsonArray[0]}
+          xdr={xdr}
+          isCodeWrapped={isCodeWrapped}
+        />
+      );
     }
 
     return null;
@@ -217,22 +206,28 @@ export default function ViewXdr() {
 
   return (
     <Box gap="md">
-      <PageCard heading="View XDR">
+      <PageHeader heading="View XDR" />
+      <PageCard>
         <Box gap="lg">
           <XdrPicker
             id="view-xdr-blob"
-            label="Base-64 encoded XDR"
+            label="Base64 encoded XDR"
             value={xdr.blob}
             hasCopyButton
             note={
               <>
-                Input a base-64 encoded XDR blob,{" "}
+                Input a Base64 encoded XDR blob,{" "}
                 <Link
                   onClick={() => {
                     if (latestTxn) {
                       // Reset query to clear old data
                       queryClient.resetQueries({
-                        queryKey: ["xdr", "latestTxn"],
+                        queryKey: [
+                          "xdr",
+                          "latestTxn",
+                          network.rpcUrl,
+                          getNetworkHeaders(network, "rpc"),
+                        ],
                         exact: true,
                       });
                       updateXdrBlob("");
@@ -241,6 +236,7 @@ export default function ViewXdr() {
                     delayedAction({
                       action: () => {
                         fetchLatestTxn();
+                        trackEvent(TrackingEvent.XDR_TO_JSON_FETCH_XDR);
                       },
                       delay: 500,
                     });
@@ -270,7 +266,7 @@ export default function ViewXdr() {
             {!xdr.blob || !xdr.type ? (
               <Text as="div" size="sm">
                 {!xdr.blob
-                  ? "Enter a base-64 encoded XDR blob to decode."
+                  ? "Enter a Base64 encoded XDR blob to decode."
                   : "Please select a XDR type"}
               </Text>
             ) : null}
@@ -283,6 +279,7 @@ export default function ViewXdr() {
               icon={<Icon.RefreshCw01 />}
               onClick={() => {
                 resetXdr();
+                trackEvent(TrackingEvent.XDR_TO_JSON_CLEAR);
               }}
               disabled={!xdr.blob}
             >
@@ -305,7 +302,19 @@ export default function ViewXdr() {
                   })}
                 </div>
 
-                <Box gap="md" direction="row" justify="end">
+                <Box
+                  gap="md"
+                  direction="row"
+                  justify="space-between"
+                  align="center"
+                >
+                  <JsonCodeWrapToggle
+                    isChecked={isCodeWrapped}
+                    onChange={(isChecked) => {
+                      setIsCodeWrapped(isChecked);
+                    }}
+                  />
+
                   <CopyJsonPayloadButton
                     jsonString={prettifyJsonString(xdrJsonDecoded.jsonString)}
                   />
@@ -316,15 +325,16 @@ export default function ViewXdr() {
         </Box>
       </PageCard>
 
-      <Alert variant="primary" placement="inline">
-        You can use use this tool to decode XDR into JSON.{" "}
-        <SdsLink href="https://developers.stellar.org/docs/encyclopedia/xdr">
-          External Data Representation
-        </SdsLink>{" "}
-        (XDR) is a standardized protocol that the Stellar network uses to encode
-        data. The XDR Viewer is a tool that displays contents of a Stellar XDR
-        blob in a human-readable format.
-      </Alert>
+      <Notification
+        variant="primary"
+        title={renderViewXdrInfoMessage()}
+        onAction={() => {
+          openUrl(
+            "https://developers.stellar.org/docs/learn/fundamentals/data-format/xdr-json",
+          );
+        }}
+        actionLabel="XDR ⇄ JSON guide"
+      />
     </Box>
   );
 }

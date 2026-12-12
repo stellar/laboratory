@@ -6,13 +6,22 @@ export const useAccountSequenceNumber = ({
   publicKey,
   horizonUrl,
   headers,
+  uniqueId,
+  enabled = false,
 }: {
   publicKey: string;
   horizonUrl: string;
   headers: NetworkHeaders;
+  uniqueId?: string;
+  enabled?: boolean;
 }) => {
   const query = useQuery({
-    queryKey: ["useAccountSequenceNumber", { publicKey }],
+    queryKey: [
+      "accountSequenceNumber",
+      { publicKey, uniqueId },
+      horizonUrl,
+      headers,
+    ],
     queryFn: async () => {
       let sourceAccount = publicKey;
 
@@ -49,7 +58,8 @@ export const useAccountSequenceNumber = ({
         throw `${e}. Check network configuration.`;
       }
     },
-    enabled: false,
+    enabled,
+    staleTime: 0,
   });
 
   return query;

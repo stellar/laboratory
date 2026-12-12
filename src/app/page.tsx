@@ -1,92 +1,81 @@
 "use client";
 
-import { Link, Text, Icon, Logo } from "@stellar/design-system";
+import { Heading, Link, Logo, Text } from "@stellar/design-system";
 
-import { NextLink } from "@/components/NextLink";
-import { LayoutContentContainer } from "@/components/layout/LayoutContentContainer";
-import { InfoCards } from "@/components/InfoCards";
 import { SdsLink } from "@/components/SdsLink";
 import { Box } from "@/components/layout/Box";
-import { PageCard } from "@/components/layout/PageCard";
+import { AskInput } from "@/components/Home/AskInput";
+import { SectionHeader } from "@/components/Home/SectionHeader";
+import { StartBuilding } from "@/components/Home/StartBuilding";
+import { ExploreInspect } from "@/components/Home/ExploreInspect";
+import { NetworkPicker } from "@/components/Home/NetworkPicker";
+import { LearnByBuilding } from "@/components/Home/LearnByBuilding";
+import { SaveAndShare } from "@/components/Home/SaveAndShare";
 
-import { Routes } from "@/constants/routes";
 import { GITHUB_URL } from "@/constants/settings";
-import { openUrl } from "@/helpers/openUrl";
 
+import "@/styles/home.scss";
+
+// Landing page
 export default function Introduction() {
-  const infoCards = [
-    {
-      id: "stellar-quest",
-      title: "Stellar Quest",
-      description:
-        "Learn to build world-class applications on the Stellar network in a gamified experience",
-      buttonLabel: "Go to site",
-      buttonIcon: <Icon.LinkExternal01 />,
-      buttonAction: () => openUrl("https://quest.stellar.org/"),
-    },
-    {
-      id: "tools",
-      title: "Developer Tools",
-      description:
-        "Tools, like the Stellar CLI, for reading and interacting with smart contracts on the Stellar Network",
-      buttonLabel: "See tools",
-      buttonIcon: undefined,
-      buttonAction: () => openUrl("https://developers.stellar.org/docs/tools"),
-    },
-    {
-      id: "stellar-rpc",
-      title: "Stellar RPC",
-      description: "Learn about Stellar RPC, a gateway to the Stellar network",
-      buttonLabel: "Go to docs",
-      buttonIcon: <Icon.LinkExternal01 />,
-      buttonAction: () =>
-        openUrl("https://developers.stellar.org/docs/data/rpc"),
-    },
-    {
-      id: "horizon",
-      title: "Horizon",
-      description:
-        "Learn about Horizon, the REST API for interacting with the Stellar network",
-      buttonLabel: "Go to docs",
-      buttonIcon: <Icon.LinkExternal01 />,
-      buttonAction: () =>
-        openUrl("https://developers.stellar.org/network/horizon"),
-    },
-  ];
-
   return (
-    <LayoutContentContainer>
-      <PageCard heading="Stellar Lab">
-        <Text size="sm" as="p">
-          The Stellar Lab is a set of tools that enables people to try out and
-          learn about the Stellar network. The Lab can{" "}
-          <NextLink href={Routes.BUILD_TRANSACTION} sds-variant="primary">
-            build transactions
-          </NextLink>
-          ,{" "}
-          <NextLink href={Routes.SIGN_TRANSACTION} sds-variant="primary">
-            sign them
-          </NextLink>
-          , and{" "}
-          <NextLink href={Routes.SUBMIT_TRANSACTION} sds-variant="primary">
-            submit them to the network
-          </NextLink>
-          . It can also make requests to RPC and Horizon endpoints. You can save
-          your transactions and runbooks for future use.
-        </Text>
+    <div className="Lab__home" data-no-padding="true">
+      {/* 96px between the hero block and the first section */}
+      <Box gap="custom" customValue="96px" addlClassName="Lab__home__column">
+        <Box gap="custom" customValue="40px" addlClassName="Lab__home__hero">
+          <Box gap="lg">
+            <Heading as="h1" size="md" weight="medium">
+              Simulate, analyze, and explore — all in one place
+            </Heading>
 
-        <Text size="sm" as="p">
-          For Stellar docs, take a look at the{" "}
-          <Link href="https://developers.stellar.org/">
-            Stellar developers site
-          </Link>
-          .
-        </Text>
-      </PageCard>
+            <Text as="p" size="md" addlClassName="Lab__home__hero__subtitle">
+              Everything you need to build and test on Stellar, right in your
+              browser.
+            </Text>
+          </Box>
 
-      <InfoCards infoCards={infoCards} />
+          <AskInput />
+        </Box>
 
-      <div className="IntroFooter">
+        <Box gap="custom" customValue="40px">
+          <Box gap="lg">
+            <SectionHeader title="Start building" />
+            <StartBuilding />
+          </Box>
+
+          <Box gap="lg">
+            <SectionHeader title="Explore & inspect" />
+            <ExploreInspect />
+          </Box>
+
+          <Box gap="lg">
+            <SectionHeader
+              title="Network"
+              description="Switch between Testnet, Mainnet, or a local network for development."
+            />
+            <NetworkPicker />
+          </Box>
+
+          <Box gap="lg">
+            <SectionHeader
+              title="Learn by building"
+              description="Step-by-step tutorials to help you get started with Stellar Lab."
+            />
+            <LearnByBuilding />
+          </Box>
+
+          <SaveAndShare />
+        </Box>
+      </Box>
+
+      <Box
+        gap="md"
+        wrap="wrap"
+        direction="row"
+        align="end"
+        justify="space-between"
+        addlClassName="Lab__home__footer"
+      >
         <Box gap="sm" direction="row">
           <SdsLink
             href="https://www.stellar.org/privacy-policy"
@@ -100,6 +89,12 @@ export default function Introduction() {
           >
             Terms of Service
           </SdsLink>
+          <Link href="/llms.txt" variant="secondary">
+            llms.txt
+          </Link>
+          <Link href="/llms-full.txt" variant="secondary">
+            llms-full.txt
+          </Link>
         </Box>
 
         <Box gap="sm" direction="row">
@@ -116,7 +111,7 @@ export default function Introduction() {
             />
           </>
         </Box>
-      </div>
-    </LayoutContentContainer>
+      </Box>
+    </div>
   );
 }

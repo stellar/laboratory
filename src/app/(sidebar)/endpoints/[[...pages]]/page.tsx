@@ -3,9 +3,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
-  Alert,
   Button,
   Card,
+  CopyText,
   Icon,
   Input,
   Link,
@@ -23,7 +23,9 @@ import { PrettyJsonTextarea } from "@/components/PrettyJsonTextarea";
 import { ShareUrlButton } from "@/components/ShareUrlButton";
 import { CopyJsonPayloadButton } from "@/components/CopyJsonPayloadButton";
 import { PageCard } from "@/components/layout/PageCard";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SaveToLocalStorageModal } from "@/components/SaveToLocalStorageModal";
+import { JsonCodeWrapToggle } from "@/components/JsonCodeWrapToggle";
 
 import { useStore } from "@/store/useStore";
 import { isEmptyObject } from "@/helpers/isEmptyObject";
@@ -36,6 +38,7 @@ import { delayedAction } from "@/helpers/delayedAction";
 import { buildEndpointHref } from "@/helpers/buildEndpointHref";
 import { shareableUrl } from "@/helpers/shareableUrl";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
+import { sanitizeUrl } from "@/helpers/sanitizeUrl";
 
 import { Routes } from "@/constants/routes";
 import {
@@ -44,6 +47,9 @@ import {
 } from "@/constants/endpointsPages";
 import { useEndpoint } from "@/query/useEndpoint";
 import { useScrollIntoView } from "@/hooks/useScrollIntoView";
+import { useCodeWrappedSetting } from "@/hooks/useCodeWrappedSetting";
+
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 import {
   AnyObject,
   AssetObject,
@@ -141,6 +147,8 @@ export default function Endpoints() {
   const [urlParams, setUrlParams] = useState("");
   const [isSaveModalVisible, setIsSaveModalVisible] = useState(false);
 
+  const [isCodeWrapped, setIsCodeWrapped] = useCodeWrappedSetting();
+
   const isTransactionPost = () => {
     return [
       Routes.ENDPOINTS_TRANSACTIONS_POST.toString(),
@@ -155,6 +163,11 @@ export default function Endpoints() {
       method: pageData?.rpcMethod,
     };
 
+    const pagination =
+      params.cursor || params.limit
+        ? sanitizeObject({ cursor: params.cursor, limit: Number(params.limit) })
+        : undefined;
+
     switch (endpoint) {
       case Routes.ENDPOINTS_GET_EVENTS: {
         const filteredParams = params.filters ? JSON.parse(params.filters) : {};
@@ -163,23 +176,33 @@ export default function Endpoints() {
         const filteredContractIds = filteredParams.contract_ids
           ? filteredParams.contract_ids.filter((topic: string) => topic.length)
           : [];
-        // [filter] do not display the empty string unless its field is filled
-        // [map] Parse the JSON string to JSON
+
         const filteredTopics = filteredParams.topics
           ? filteredParams.topics
               .filter((topic: string) => topic.length)
-              .map((item: string) => (item ? JSON.parse(item) : []))
+              .map((item: string) => {
+                if (!item) return [];
+
+                try {
+                  // Parse the JSON string into an actual array
+                  const parsed = JSON.parse(item);
+
+                  return parsed;
+                  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                } catch (e) {
+                  // If parsing fails, wrap it in an array
+                  return [item];
+                }
+              })
           : [];
 
         return {
           ...defaultRpcRequestBody,
           params: {
-            xdrFormat: params.xdrFormat || "base64",
+            xdrFormat: params.xdrFormat || "json",
             startLedger: Number(params.startLedger) || null,
-            pagination: {
-              cursor: params.cursor || "",
-              limit: Number(params.limit) || "",
-            },
+            endLedger: Number(params.endLedger) || null,
+            ...(pagination && { pagination }),
             filters: [
               {
                 type: filteredParams.type ?? "",
@@ -199,7 +222,18 @@ export default function Endpoints() {
               (params.ledgerKeyEntries &&
                 JSON.parse(params.ledgerKeyEntries)) ??
               [],
-            xdrFormat: params.xdrFormat || "base64",
+            xdrFormat: params.xdrFormat || "json",
+          },
+        };
+      }
+
+      case Routes.ENDPOINTS_GET_LEDGERS: {
+        return {
+          ...defaultRpcRequestBody,
+          params: {
+            startLedger: Number(params.startLedger) || null,
+            ...(pagination && { pagination }),
+            xdrFormat: params.xdrFormat || "json",
           },
         };
       }
@@ -209,7 +243,7 @@ export default function Endpoints() {
           ...defaultRpcRequestBody,
           params: {
             hash: params.transaction ?? "",
-            xdrFormat: params.xdrFormat || "base64",
+            xdrFormat: params.xdrFormat || "json",
           },
         };
       }
@@ -219,11 +253,8 @@ export default function Endpoints() {
           ...defaultRpcRequestBody,
           params: {
             startLedger: Number(params.startLedger) || null,
-            pagination: sanitizeObject({
-              cursor: params.cursor,
-              limit: Number(params.limit) || undefined,
-            }),
-            xdrFormat: params.xdrFormat || "base64",
+            ...(pagination && { pagination }),
+            xdrFormat: params.xdrFormat || "json",
           },
         };
       }
@@ -233,7 +264,7 @@ export default function Endpoints() {
           ...defaultRpcRequestBody,
           params: {
             transaction: params.tx ?? "",
-            xdrFormat: params.xdrFormat || "base64",
+            xdrFormat: params.xdrFormat || "json",
           },
         };
       }
@@ -246,7 +277,9 @@ export default function Endpoints() {
             resourceConfig: sanitizeObject({
               instructionLeeway: Number(params.resourceConfig) || undefined,
             }),
-            xdrFormat: params.xdrFormat || "base64",
+            xdrFormat: params.xdrFormat || "json",
+            // TODO: handle CAP-71 v2 auth flag
+            authMode: params.authMode || "",
           },
         };
       }
@@ -358,6 +391,15 @@ export default function Endpoints() {
         });
       }
     });
+
+    // RPC Cursor field can be used instead of the required Start Ledger Sequence
+    if (
+      isRpcEndpoint &&
+      requiredFields.includes("startLedger") &&
+      !params.startLedger
+    ) {
+      isValidReqFields = Boolean(params.cursor);
+    }
 
     return (
       isValidReqAssetFields && isValidReqFields && isValid && isAssetMultiValid
@@ -565,7 +607,9 @@ export default function Endpoints() {
 
     const searchParamString = searchParams.toString();
 
-    return `${baseUrl}${searchParamString ? `?${searchParamString}` : ""}`;
+    return sanitizeUrl(
+      `${baseUrl}${searchParamString ? `?${searchParamString}` : ""}`,
+    );
     // Not including RegEx const
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -593,6 +637,11 @@ export default function Endpoints() {
     delayedAction({
       action: () => {
         refetch();
+
+        trackEvent(TrackingEvent.ENDPOINTS_SUBMIT, {
+          endpoint: isRpcEndpoint ? "rpc" : "horizon",
+          route: page?.route,
+        });
       },
       delay,
     });
@@ -617,7 +666,8 @@ export default function Endpoints() {
           <div className="Endpoints__txTextarea">
             <PrettyJsonTextarea json={renderedProps} label="Payload" />
           </div>
-          <Box gap="md" direction="row" justify="end">
+
+          <Box gap="md" direction="row" justify="right" align="center">
             <CopyJsonPayloadButton
               jsonString={stringify(renderedProps, null, 2) || ""}
             />
@@ -671,6 +721,18 @@ export default function Endpoints() {
             >
               Submit
             </Button>
+
+            {!isRpcEndpoint && (
+              <CopyText textToCopy={requestUrl} doneLabel="Horizon URL copied">
+                <Button
+                  size="md"
+                  variant="tertiary"
+                  icon={<Icon.Copy01 />}
+                  type="button"
+                  aria-label="Copy Horizon URL"
+                ></Button>
+              </CopyText>
+            )}
 
             <ShareUrlButton shareableUrl={shareableUrl("requests")} />
 
@@ -810,6 +872,15 @@ export default function Endpoints() {
                       handleChange(ledgerSeq, ledgerSeq);
                     },
                   });
+                case "endLedger":
+                  return component.render({
+                    value: params[f],
+                    error: formError[f],
+                    isRequired,
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                      handleChange(e.target.value, e.target.value);
+                    },
+                  });
                 // Custom endpoint component
                 case "filters":
                   return component.render({
@@ -835,6 +906,15 @@ export default function Endpoints() {
                         ledgerKeyXdr,
                         ledgerKeyXdr ? JSON.stringify(ledgerKeyXdr) : undefined,
                       );
+                    },
+                  });
+                case "xdrFormat":
+                  return component.render({
+                    value: params[f] || "json",
+                    error: formError[f],
+                    isRequired,
+                    onChange: (optionId: string) => {
+                      handleChange(optionId, optionId);
                     },
                   });
                 default:
@@ -906,7 +986,7 @@ export default function Endpoints() {
     return <EndpointsLandingPage />;
   }
 
-  if (pathname === Routes.ENDPOINTS_SAVED) {
+  if (pathname === Routes.SAVED_ENDPOINTS) {
     return <SavedEndpointsPage />;
   }
 
@@ -926,7 +1006,7 @@ export default function Endpoints() {
 
   return (
     <>
-      <PageCard
+      <PageHeader
         heading={page?.label}
         rightElement={
           <SdsLink
@@ -937,7 +1017,8 @@ export default function Endpoints() {
             View Docs
           </SdsLink>
         }
-      >
+      />
+      <PageCard>
         <form className="PageBody" onSubmit={handleSubmit}>
           {renderEndpointUrl()}
 
@@ -958,9 +1039,9 @@ export default function Endpoints() {
       {endpointData || endpointError ? (
         <div ref={responseEl}>
           {endpointError ? (
-            <Alert placement="inline" variant="error" title="Error">
+            <Notification variant="error" title="Error">
               {`${endpointError}`}
-            </Alert>
+            </Notification>
           ) : null}
 
           {endpointData ? (
@@ -981,30 +1062,60 @@ export default function Endpoints() {
                 </Text>
 
                 <div
-                  className={`PageBody__content PageBody__scrollable ${endpointData.isError ? "PageBody__content--error" : ""}`}
+                  className={`PageBody__content PageBody__content--border-only PageBody__scrollable ${endpointData.isError ? "PageBody__content--error" : ""}`}
                 >
-                  <EndpointsJsonResponse json={endpointData.json} />
+                  <EndpointsJsonResponse
+                    json={endpointData.json}
+                    isCodeWrapped={isCodeWrapped}
+                  />
                 </div>
 
                 <div className="PageFooter">
                   <div className="PageFooter__left">
-                    {renderPostAsyncTxResponseMessage()}
-                  </div>
-                  <div className="PageFooter__right">
-                    <CopyJsonPayloadButton
-                      jsonString={stringify(endpointData.json, null, 2) || ""}
+                    <JsonCodeWrapToggle
+                      isChecked={isCodeWrapped}
+                      onChange={(isChecked) => {
+                        setIsCodeWrapped(isChecked);
+                      }}
                     />
                   </div>
+                  <div className="PageFooter__right">
+                    <Box gap="sm" align="center" direction="row" wrap="wrap">
+                      {pathname === Routes.ENDPOINTS_GET_TRANSACTION &&
+                      params.transaction ? (
+                        <Button
+                          variant="tertiary"
+                          size="md"
+                          data-testid="endpoints-debugTxDashboardBtn"
+                          onClick={() => {
+                            const href = buildEndpointHref(
+                              Routes.TRANSACTION_DASHBOARD,
+                              {
+                                transactionHash: params.transaction,
+                              },
+                            );
+
+                            window.open(href, "_blank", "noopener,noreferrer");
+                          }}
+                        >
+                          Debug in Transaction dashboard <Icon.ArrowRight />
+                        </Button>
+                      ) : null}
+
+                      <CopyJsonPayloadButton
+                        jsonString={stringify(endpointData.json, null, 2) || ""}
+                      />
+                    </Box>
+                  </div>
                 </div>
+                {renderPostAsyncTxResponseMessage()}
               </div>
             </Card>
           ) : null}
         </div>
       ) : null}
 
-      <Alert variant="primary" placement="inline">
-        {renderInfoMessage()}
-      </Alert>
+      <Notification variant="primary" title={renderInfoMessage()} />
 
       <SaveToLocalStorageModal
         type="save"
@@ -1036,6 +1147,11 @@ export default function Endpoints() {
               updatedItems as SavedEndpointHorizon[],
             );
           }
+
+          trackEvent(TrackingEvent.ENDPOINTS_SAVE, {
+            endpoint: isRpcEndpoint ? "rpc" : "horizon",
+            route: page?.route,
+          });
         }}
       />
     </>

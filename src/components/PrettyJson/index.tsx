@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react";
 import { Icon, Loader } from "@stellar/design-system";
 
@@ -32,6 +34,7 @@ type PrettyJsonProps = {
   customKeyRenderer?: (item: any, key: string) => React.ReactNode | null;
   isLoading?: boolean;
   isCollapsible?: boolean;
+  isCodeWrapped?: boolean;
 };
 
 type Char = "{" | "}" | "[" | "]";
@@ -43,6 +46,7 @@ export const PrettyJson = ({
   customKeyRenderer,
   isLoading,
   isCollapsible = true,
+  isCodeWrapped,
 }: PrettyJsonProps) => {
   if (typeof json !== "object") {
     return null;
@@ -205,6 +209,25 @@ export const PrettyJson = ({
                             );
                           }
 
+                          // for array[array] type
+                          // ex. getEvents' filters' topics
+                          if (Array.isArray(v)) {
+                            return (
+                              <Collapsible
+                                key={`${keyProp}-${index}`}
+                                itemList={Object.keys(v)}
+                                char="["
+                              >
+                                {v.map((v2, v2Index) => {
+                                  return (
+                                    <React.Fragment key={`${keyProp}-${index}-${v2Index}`}>
+                                      {render(v2)}
+                                    </React.Fragment>
+                                  );
+                                })}
+                              </Collapsible>
+                            );
+                          }
                           return (
                             <Collapsible
                               key={`${keyProp}-${index}`}
@@ -216,7 +239,11 @@ export const PrettyJson = ({
                           );
                         }
 
-                        return render(v, key);
+                        return (
+                          <React.Fragment key={`${keyProp}-${index}`}>
+                            {render(v, key)}
+                          </React.Fragment>
+                        );
                       })}
                     </Collapsible>
                   );
@@ -287,7 +314,7 @@ export const PrettyJson = ({
   }
 
   return (
-    <div className="PrettyJson">
+    <div className="PrettyJson" data-code-wrapped={Boolean(isCodeWrapped)}>
       <Bracket char="{" />
       {render(json)}
       <Bracket char="}" isEnd />

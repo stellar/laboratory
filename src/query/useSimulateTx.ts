@@ -1,11 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
-import { AnyObject, NetworkHeaders } from "@/types/types";
+
+import { NetworkHeaders } from "@/types/types";
 
 type SimulateTxProps = {
   rpcUrl: string;
   transactionXdr: string;
   instructionLeeway?: string;
   headers: NetworkHeaders;
+  xdrFormat?: string;
+  authMode?: string;
 };
 
 export const useSimulateTx = () => {
@@ -15,53 +18,44 @@ export const useSimulateTx = () => {
       transactionXdr,
       instructionLeeway,
       headers,
+      xdrFormat,
+      authMode,
     }: SimulateTxProps) => {
-      const res = await fetch(rpcUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...headers,
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "simulateTransaction",
-          params: {
-            transaction: transactionXdr,
-            ...(instructionLeeway
-              ? {
-                  resourceConfig: {
-                    instructionLeeway: Number(instructionLeeway),
-                  },
-                }
-              : {}),
+      try {
+        const res = await fetch(rpcUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...headers,
           },
-        }),
-      });
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "simulateTransaction",
+            // TODO: handle CAP-71 v2 auth flag
+            params: {
+              xdrFormat: xdrFormat || "base64",
+              transaction: transactionXdr,
+              authMode: authMode || "",
+              ...(instructionLeeway
+                ? {
+                    resourceConfig: {
+                      instructionLeeway: Number(instructionLeeway),
+                    },
+                  }
+                : {}),
+            },
+          }),
+        });
 
-      return await res.json();
+        return await res.json();
+      } catch (e) {
+        throw {
+          result: e,
+        };
+      }
     },
   });
 
-  return {
-    ...mutation,
-    data: mutation.data as AnyObject,
-    mutateAsync: async ({
-      rpcUrl,
-      transactionXdr,
-      instructionLeeway,
-      headers,
-    }: SimulateTxProps) => {
-      try {
-        await mutation.mutateAsync({
-          rpcUrl,
-          transactionXdr,
-          instructionLeeway,
-          headers,
-        });
-      } catch (e) {
-        // do nothing
-      }
-    },
-  };
+  return mutation;
 };

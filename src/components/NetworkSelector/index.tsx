@@ -1,3 +1,5 @@
+"use client";
+
 import React, {
   useCallback,
   useEffect,
@@ -8,16 +10,19 @@ import React, {
 import { Button, Icon, Input, Notification } from "@stellar/design-system";
 
 import { NetworkIndicator } from "@/components/NetworkIndicator";
+import { LoadNetworkModal } from "@/components/NetworkSelector/LoadNetworkModal";
 import { NetworkOptions } from "@/constants/settings";
 import { useStore } from "@/store/useStore";
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
 import { localStorageSavedNetwork } from "@/helpers/localStorageSavedNetwork";
 import { delayedAction } from "@/helpers/delayedAction";
 import { isEmptyObject } from "@/helpers/isEmptyObject";
 import { sanitizeObject } from "@/helpers/sanitizeObject";
 import { getNetworkById } from "@/helpers/getNetworkById";
+import { localStorageSavedNetworksPrevious } from "@/helpers/localStorageSavedNetworksPrevious";
 
-import { AnyObject, EmptyObj, Network } from "@/types/types";
+import { AnyObject, EmptyObj, Network, NetworkType } from "@/types/types";
 
 import "./styles.scss";
 
@@ -28,6 +33,7 @@ export const NetworkSelector = () => {
     isDynamicNetworkSelect,
     selectNetwork,
     updateIsDynamicNetworkSelect,
+    updateWalletKit,
   } = useStore();
 
   const { updateNetwork } = endpoints;
@@ -35,6 +41,7 @@ export const NetworkSelector = () => {
   const [activeNetwork, setActiveNetwork] = useState<Network | EmptyObj>(
     network,
   );
+  const [loadedNetwork, setLoadedNetwork] = useState<Network | null>(null);
   const [validationError, setValidationError] = useState<AnyObject>({});
 
   const [isDropdownActive, setIsDropdownActive] = useState(false);
@@ -43,15 +50,21 @@ export const NetworkSelector = () => {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
-  const isSameNetwork =
-    activeNetwork.id === network.id &&
-    activeNetwork.horizonUrl === network.horizonUrl &&
-    activeNetwork.horizonHeaderName === network.horizonHeaderName &&
-    activeNetwork.horizonHeaderValue === network.horizonHeaderValue &&
-    activeNetwork.rpcUrl === network.rpcUrl &&
-    activeNetwork.rpcHeaderName === network.rpcHeaderName &&
-    activeNetwork.rpcHeaderValue === network.rpcHeaderValue &&
-    activeNetwork.passphrase === network.passphrase;
+  const isSameNetwork = (
+    networkOne: Network | EmptyObj,
+    networkTwo: Network | EmptyObj,
+  ) => {
+    return (
+      networkOne.id === networkTwo.id &&
+      networkOne.horizonUrl === networkTwo.horizonUrl &&
+      networkOne.horizonHeaderName === networkTwo.horizonHeaderName &&
+      networkOne.horizonHeaderValue === networkTwo.horizonHeaderValue &&
+      networkOne.rpcUrl === networkTwo.rpcUrl &&
+      networkOne.rpcHeaderName === networkTwo.rpcHeaderName &&
+      networkOne.rpcHeaderValue === networkTwo.rpcHeaderValue &&
+      networkOne.passphrase === networkTwo.passphrase
+    );
+  };
 
   const isNetworkUrlInvalid = (url: string) => {
     if (!url) {
@@ -61,17 +74,40 @@ export const NetworkSelector = () => {
     try {
       new URL(url);
       return "";
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (e) {
       return "Value is not a valid URL";
     }
   };
 
   const isSubmitDisabled = () => {
-    if (isSameNetwork) {
+    if (isSameNetwork(activeNetwork, network)) {
       return true;
     }
 
     return !(activeNetwork.horizonUrl && activeNetwork.passphrase);
+  };
+
+  const handleNetworkSaveLocalStorage = (network: Network) => {
+    localStorageSavedNetwork.set(sanitizeObject(network));
+    localStorageSavedNetworksPrevious.set({
+      networkId: network.id,
+      rpcUrl: network.rpcUrl,
+      horizonUrl: network.horizonUrl,
+      passphrase: network.id === "custom" ? network.passphrase : undefined,
+    });
+  };
+
+  const handleSetActiveNetwork = (network: Network) => {
+    const savedPreviousNetwork =
+      localStorageSavedNetworksPrevious.get()?.[network.id];
+
+    setActiveNetwork({
+      ...network,
+      rpcUrl: savedPreviousNetwork?.rpcUrl || network.rpcUrl,
+      horizonUrl: savedPreviousNetwork?.horizonUrl || network.horizonUrl,
+      passphrase: savedPreviousNetwork?.passphrase || network.passphrase,
+    });
   };
 
   // Set default network on launch
@@ -91,15 +127,87 @@ export const NetworkSelector = () => {
         savedNetwork.horizonUrl === network.horizonUrl &&
         savedNetwork.rpcUrl === network.rpcUrl
       ) {
+        const presetLabel = getNetworkById(network.id)?.label;
+
+        if (presetLabel && presetLabel !== network.label) {
+          const correctedNetwork = {
+            ...(network as Network),
+            label: presetLabel,
+          };
+
+          selectNetwork(correctedNetwork);
+          updateNetwork(correctedNetwork);
+        }
+
         defaultNetwork = {
           ...defaultNetwork,
+          label: presetLabel || defaultNetwork.label,
           horizonHeaderName: savedNetwork.horizonHeaderName || "",
           rpcHeaderName: savedNetwork.rpcHeaderName || "",
         };
+      } else {
+        // Network settings in the URL don’t match saved network settings
+        // Get the network from our preset list
+        const networkPreset = getNetworkById(network.id);
+        // Check if there is previously saved network for this network ID
+        const savedPreviousNetwork =
+          localStorageSavedNetworksPrevious.get()?.[network.id];
+
+        const currentNetwork = {
+          ...networkPreset,
+          rpcUrl: savedPreviousNetwork?.rpcUrl || networkPreset?.rpcUrl || "",
+          horizonUrl:
+            savedPreviousNetwork?.horizonUrl || networkPreset?.horizonUrl || "",
+          passphrase:
+            savedPreviousNetwork?.passphrase || networkPreset?.passphrase || "",
+        } as Network;
+
+        const mainnetPreset = getNetworkById("mainnet");
+
+        // Loaded network settings
+        const newNetwork =
+          network.passphrase === mainnetPreset?.passphrase
+            ? {
+                ...network,
+                ...mainnetPreset,
+                rpcUrl: network.rpcUrl,
+                horizonUrl: network.horizonUrl,
+              }
+            : ({
+                ...network,
+                label: networkPreset?.label,
+                // Use the default passphrase for Testnet, and Futurenet.
+                // Override the passphrase provided in the URL.
+                passphrase: networkPreset?.passphrase || network.passphrase,
+              } as Network);
+
+        // Only on Mainnet with a new network, temporarily set network settings
+        // (user will approve new settings in the modal)
+        if (
+          newNetwork.id === "mainnet" ||
+          !isSameNetwork(currentNetwork, newNetwork)
+        ) {
+          setActiveNetwork(currentNetwork);
+          selectNetwork(currentNetwork);
+          updateNetwork(currentNetwork);
+
+          // This will trigger the modal to open
+          setLoadedNetwork(newNetwork);
+        } else {
+          // If it’s not Mainnet, use loaded network settings
+          setActiveNetwork(newNetwork);
+          selectNetwork(newNetwork);
+          updateNetwork(newNetwork);
+        }
+
+        return;
       }
     } else {
       defaultNetwork =
-        localStorageSavedNetwork.get() || getNetworkById("testnet");
+        localStorageSavedNetwork.get() ||
+        getNetworkById(
+          (process.env.NEXT_PUBLIC_DEFAULT_NETWORK ?? "testnet") as NetworkType,
+        );
     }
 
     if (defaultNetwork) {
@@ -116,9 +224,14 @@ export const NetworkSelector = () => {
 
   useEffect(() => {
     if (isDynamicNetworkSelect) {
-      setActiveNetwork(network);
-      localStorageSavedNetwork.set(network as Network);
+      handleSetActiveNetwork(network as Network);
+      handleNetworkSaveLocalStorage(network as Network);
     }
+
+    updateWalletKit({
+      publicKey: undefined,
+      walletType: undefined,
+    });
     // Not including network
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDynamicNetworkSelect, network.id]);
@@ -133,6 +246,7 @@ export const NetworkSelector = () => {
         handleSelectNetwork(event);
       }
     },
+    // Not including handleSelectNetwork
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isSubmitDisabled],
   );
@@ -191,12 +305,19 @@ export const NetworkSelector = () => {
         horizonHeaderValue: "",
         rpcHeaderValue: "",
       };
+
       // Update local storage
-      localStorageSavedNetwork.set(sanitizeObject(savedNetwork));
+      handleNetworkSaveLocalStorage(savedNetwork);
 
       // Close dropdown
       toggleDropdown(false);
       updateIsDynamicNetworkSelect(false);
+
+      // Tracking
+      trackEvent(TrackingEvent.NETWORK_SWITCH, {
+        to: network.id,
+        location: "network selector",
+      });
     }
   };
 
@@ -222,7 +343,7 @@ export const NetworkSelector = () => {
       return "Switch to Custom Network";
     }
 
-    return `Switch to ${getNetworkById(activeNetwork.id)?.label}`;
+    return `Switch to ${getNetworkById(activeNetwork.id)?.label.toLowerCase()}`;
   };
 
   const toggleDropdown = (show: boolean) => {
@@ -275,7 +396,7 @@ export const NetworkSelector = () => {
                 className="NetworkSelector__body__link"
                 data-is-active={op.id === activeNetwork.id}
                 role="button"
-                onClick={() => setActiveNetwork(op)}
+                onClick={() => handleSetActiveNetwork(op)}
                 tabIndex={0}
                 data-testid="networkSelector-option"
               >
@@ -312,11 +433,11 @@ export const NetworkSelector = () => {
                   handleInputChange("rpcUrl", e.target.value);
                 }}
                 error={validationError?.rpcUrl}
+                infoLink="https://developers.stellar.org/docs/data/apis/api-providers#publicly-accessible-apis"
               />
-              {/* TODO: put these back once Stellar JS SDK is ready */}
-              {/* <NetworkInput
+              <NetworkInput
                 id="rpc-header-name"
-                placeholder="RPC Header Name (optional)"
+                placeholder="RPC header name (optional)"
                 value={activeNetwork.rpcHeaderName || ""}
                 onChange={(e) => {
                   handleInputChange("rpcHeaderName", e.target.value);
@@ -325,14 +446,14 @@ export const NetworkSelector = () => {
               />
               <NetworkInput
                 id="rpc-header-value"
-                placeholder="RPC Header Value (optional)"
+                placeholder="RPC header value (optional)"
                 value={activeNetwork.rpcHeaderValue || ""}
                 onChange={(e) => {
                   handleInputChange("rpcHeaderValue", e.target.value);
                 }}
                 error={validationError?.rpcHeaderValue}
                 disableAutocomplete={true}
-              /> */}
+              />
 
               {/* Horizon */}
               <NetworkInput
@@ -344,11 +465,11 @@ export const NetworkSelector = () => {
                   handleInputChange("horizonUrl", e.target.value);
                 }}
                 error={validationError?.horizonUrl}
+                infoLink="https://developers.stellar.org/docs/data/apis/api-providers#publicly-accessible-apis"
               />
-              {/* TODO: put these back once Stellar JS SDK is ready */}
-              {/* <NetworkInput
+              <NetworkInput
                 id="network-header-name"
-                placeholder="Horizon Header Name (optional)"
+                placeholder="Horizon header name (optional)"
                 value={activeNetwork.horizonHeaderName || ""}
                 onChange={(e) => {
                   handleInputChange("horizonHeaderName", e.target.value);
@@ -357,20 +478,20 @@ export const NetworkSelector = () => {
               />
               <NetworkInput
                 id="network-header-value"
-                placeholder="Horizon Header Value (optional)"
+                placeholder="Horizon header value (optional)"
                 value={activeNetwork.horizonHeaderValue || ""}
                 onChange={(e) => {
                   handleInputChange("horizonHeaderValue", e.target.value);
                 }}
                 error={validationError?.horizonHeaderValue}
                 disableAutocomplete={true}
-              /> */}
+              />
 
               {/* Passphrase */}
               <NetworkInput
                 id="network-passphrase"
-                label="Network Passphrase"
-                placeholder="Network Passphrase"
+                label="Network passphrase"
+                placeholder="Network passphrase"
                 value={activeNetwork.passphrase || ""}
                 onChange={(e) => {
                   handleInputChange("passphrase", e.target.value);
@@ -395,6 +516,22 @@ export const NetworkSelector = () => {
           </div>
         </div>
       </div>
+
+      <LoadNetworkModal
+        onClose={() => {
+          setLoadedNetwork(null);
+        }}
+        onAccept={() => {
+          if (loadedNetwork) {
+            setActiveNetwork(loadedNetwork);
+            selectNetwork(loadedNetwork);
+            updateNetwork(loadedNetwork);
+
+            handleNetworkSaveLocalStorage(loadedNetwork);
+          }
+        }}
+        loadedNetwork={loadedNetwork}
+      />
     </div>
   );
 };
@@ -408,6 +545,7 @@ type NetworkInputProps = {
   error?: React.ReactNode;
   disabled?: boolean;
   disableAutocomplete?: boolean;
+  infoLink?: string;
 };
 
 const NetworkInput = ({
@@ -419,6 +557,7 @@ const NetworkInput = ({
   error,
   disabled,
   disableAutocomplete,
+  infoLink,
 }: NetworkInputProps) => {
   return (
     <Input
@@ -435,6 +574,8 @@ const NetworkInput = ({
       copyButton={{
         position: "right",
       }}
+      infoLink={infoLink}
+      infoLinkIcon={<Icon.InfoCircle />}
       {...(disableAutocomplete ? { autoComplete: "off" } : {})}
     />
   );

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { sanitizeUrl } from "@/helpers/sanitizeUrl";
 import { AnyObject, NetworkHeaders } from "@/types/types";
 
 export const useEndpoint = ({
@@ -11,9 +12,9 @@ export const useEndpoint = ({
   headers: NetworkHeaders;
 }) => {
   const query = useQuery({
-    queryKey: ["endpoint", "response", postData],
+    queryKey: ["endpoint", "response", postData, requestUrl, headers],
     queryFn: async () => {
-      const endpointResponse = await fetch(requestUrl, {
+      const endpointResponse = await fetch(sanitizeUrl(requestUrl), {
         headers,
         ...getPostOptions(postData, headers),
       });

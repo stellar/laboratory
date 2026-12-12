@@ -25,16 +25,17 @@ export const FiltersPicker = ({ id, value, onChange }: FiltersPickerProps) => {
       id: "contract",
       label: "Contract",
     },
-    {
-      id: "diagnostic",
-      label: "Diagnostic",
-    },
   ];
 
-  const onUpdate = (val: any, prop: string) => {
+  const onUpdate = (val: any, type: "contract_ids" | "topics") => {
     onChange({
       ...value,
-      [prop]: [...val],
+      [type]:
+        type === "topics"
+          ? val.map((item: string) =>
+              typeof item === "string" ? item.replace(/'/g, '"') : item,
+            )
+          : val,
     });
   };
 
@@ -43,7 +44,7 @@ export const FiltersPicker = ({ id, value, onChange }: FiltersPickerProps) => {
       <Select
         id={`${id}-type`}
         fieldSize="md"
-        label="Filters Type"
+        label="Filters type"
         value={value?.type}
         onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
           const val = e.target.value as FiltersType;

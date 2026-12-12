@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
+  Notification,
   Text,
   Input,
   Icon,
@@ -15,10 +15,14 @@ import { Box } from "@/components/layout/Box";
 import { InputSideElement } from "@/components/InputSideElement";
 import { SavedItemTimestampAndDelete } from "@/components/SavedItemTimestampAndDelete";
 import { PageCard } from "@/components/layout/PageCard";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SaveToLocalStorageModal } from "@/components/SaveToLocalStorageModal";
+import { SwitchNetworkButtons } from "@/components/SwitchNetworkButtons";
+import { AddKeypairManuallyModal } from "@/components/AddKeypairManuallyModal";
 
 import { localStorageSavedKeypairs } from "@/helpers/localStorageSavedKeypairs";
 import { arrayItem } from "@/helpers/arrayItem";
+import { sortByNewest } from "@/helpers/sortByNewest";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
 import { getNetworkById } from "@/helpers/getNetworkById";
 
@@ -37,13 +41,15 @@ export default function SavedKeypairs() {
     number | undefined
   >();
 
+  const [isManualModalVisible, setIsManualModalVisible] = useState(false);
+
   const IS_TESTING_NETWORK = useIsTestingNetwork();
 
   const updateSavedKeypairs = useCallback(() => {
     const keypairs = localStorageSavedKeypairs
       .get()
       .filter((s) => s.network.id === network.id);
-    setSavedKeypairs(keypairs);
+    setSavedKeypairs(sortByNewest(keypairs));
   }, [network.id]);
 
   useEffect(() => {
@@ -62,13 +68,12 @@ export default function SavedKeypairs() {
   const renderOtherNetworkMessage = () => {
     if (network.id === "testnet" || network.id === "futurenet") {
       const otherNetworkLabel =
-        network.id === "testnet" ? "Futurenet" : "Testnet";
+        network.id === "testnet" ? "futurenet" : "testnet";
 
       return (
-        <Alert
+        <Notification
           variant="primary"
           title={`Looking for ${otherNetworkLabel} keypairs?`}
-          placement="inline"
           actionLabel={`Switch to ${otherNetworkLabel}`}
           onAction={() => {
             const newNetworkId =
@@ -80,7 +85,7 @@ export default function SavedKeypairs() {
           {`You must switch your network to ${otherNetworkLabel} in order to see those saved
           keypairs. This feature is only available on Futurenet and Testnet for
           security reasons.`}
-        </Alert>
+        </Notification>
       );
     }
 
@@ -131,25 +136,11 @@ export default function SavedKeypairs() {
         </Text>
 
         <Box gap="sm" direction="row" wrap="wrap">
-          <Button
-            variant="tertiary"
-            size="sm"
-            onClick={() => {
-              getAndSetNetwork("futurenet");
-            }}
-          >
-            Switch to Futurenet
-          </Button>
-
-          <Button
-            variant="tertiary"
-            size="sm"
-            onClick={() => {
-              getAndSetNetwork("testnet");
-            }}
-          >
-            Switch to Testnet
-          </Button>
+          <SwitchNetworkButtons
+            includedNetworks={["futurenet", "testnet"]}
+            buttonSize="md"
+            page="saved accounts"
+          />
         </Box>
       </Box>
     );
@@ -157,23 +148,35 @@ export default function SavedKeypairs() {
 
   return (
     <Box gap="md">
-      <PageCard heading="Saved Keypairs">
-        <>
-          {IS_TESTING_NETWORK ? (
-            <Alert variant="warning" placement="inline">
-              Saved keypairs are stored in the browser’s localstorage
-              unencrypted and with no protection. Anyone using this browser will
-              be able to access the keys and the keys could be easily lost. Do
-              not save keys that are intended to hold or control value on
-              mainnet. Do not reuse keypairs from futurenet or testnet on
-              mainnet for security. For keys that will hold value, please
-              consider using a Stellar wallet.
-            </Alert>
-          ) : null}
-        </>
-
-        {renderContent()}
-      </PageCard>
+      <PageHeader
+        heading="Saved keypairs"
+        rightElement={
+          <Button
+            variant="tertiary"
+            size="md"
+            icon={<Icon.Plus />}
+            iconPosition="right"
+            onClick={() => {
+              setIsManualModalVisible(true);
+            }}
+          >
+            Add keypair manually
+          </Button>
+        }
+      />
+      <>
+        {IS_TESTING_NETWORK ? (
+          <Notification variant="warning" title="Security warning">
+            Saved keypairs are stored in the browser’s localstorage unencrypted
+            and with no protection. Anyone using this browser will be able to
+            access the keys and the keys could be easily lost. Do not save keys
+            that are intended to hold or control value on mainnet. Do not reuse
+            keypairs from futurenet or testnet on mainnet for security. For keys
+            that will hold value, please consider using a Stellar wallet.
+          </Notification>
+        ) : null}
+      </>
+      <PageCard>{renderContent()}</PageCard>
 
       <>{renderOtherNetworkMessage()}</>
 
@@ -192,6 +195,16 @@ export default function SavedKeypairs() {
         }}
         onUpdate={(updatedItems) => {
           localStorageSavedKeypairs.set(updatedItems);
+        }}
+      />
+
+      <AddKeypairManuallyModal
+        isVisible={isManualModalVisible}
+        onClose={() => {
+          setIsManualModalVisible(false);
+        }}
+        onDone={() => {
+          updateSavedKeypairs();
         }}
       />
     </Box>
@@ -274,7 +287,7 @@ const SavedKeypairItem = ({
           size="md"
           onClick={() => fundWithFriendbot()}
         >
-          Fund with Friendbot
+          Fund with friendbot
         </Button>
       );
     }
@@ -342,6 +355,19 @@ const SavedKeypairItem = ({
         copyButton={{ position: "right" }}
         isPassword
       />
+
+      {keypair.recoveryPhrase ? (
+        <Input
+          id={`saved-kp-${keypair.timestamp}-rp`}
+          data-testid="saved-keypair-rp"
+          fieldSize="md"
+          value={keypair.recoveryPhrase}
+          readOnly
+          leftElement="Recovery Phrase"
+          copyButton={{ position: "right" }}
+          isPassword
+        />
+      ) : null}
 
       <Box
         gap="lg"

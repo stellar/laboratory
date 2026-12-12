@@ -1,7 +1,9 @@
+"use client";
+
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert,
+  Notification,
   Badge,
   Button,
   Icon,
@@ -19,22 +21,24 @@ import { ShareUrlButton } from "@/components/ShareUrlButton";
 import { PrettyJsonTextarea } from "@/components/PrettyJsonTextarea";
 import { SavedItemTimestampAndDelete } from "@/components/SavedItemTimestampAndDelete";
 import { CopyJsonPayloadButton } from "@/components/CopyJsonPayloadButton";
-import { PageCard } from "@/components/layout/PageCard";
 import { SaveToLocalStorageModal } from "@/components/SaveToLocalStorageModal";
 
 import { Routes } from "@/constants/routes";
 import { localStorageSavedEndpointsHorizon } from "@/helpers/localStorageSavedEndpointsHorizon";
 import { localStorageSavedRpcMethods } from "@/helpers/localStorageSavedRpcMethods";
-import { arrayItem } from "@/helpers/arrayItem";
+import { sortByNewest } from "@/helpers/sortByNewest";
 import { formatTimestamp } from "@/helpers/formatTimestamp";
 import { getNetworkById } from "@/helpers/getNetworkById";
 import { useStore } from "@/store/useStore";
+
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 import {
   Network,
   SavedEndpointHorizon,
   SavedRpcMethod,
   LocalStorageSavedNetwork,
 } from "@/types/types";
+import { PageCard } from "@/components/layout/PageCard";
 
 export const SavedEndpointsPage = () => {
   const { endpoints, network, selectNetwork, updateIsDynamicNetworkSelect } =
@@ -65,14 +69,14 @@ export const SavedEndpointsPage = () => {
     const horizonItems = localStorageSavedEndpointsHorizon
       .get()
       .filter((h) => h.network.id === network.id);
-    setSavedEndpointsHorizon(horizonItems);
+    setSavedEndpointsHorizon(sortByNewest(horizonItems));
   }, [network.id]);
 
   const updateSavedRpcRequests = useCallback(() => {
     const rpcItems = localStorageSavedRpcMethods
       .get()
       .filter((r) => r.network.id === network.id);
-    setSavedRpcMethods(rpcItems);
+    setSavedRpcMethods(sortByNewest(rpcItems));
   }, [network.id]);
 
   useEffect(() => {
@@ -122,7 +126,7 @@ export const SavedEndpointsPage = () => {
     }
   };
 
-  const handleViewHorizonEndpoint = (
+  const handleViewEndpoint = (
     endpoint: SavedEndpointHorizon,
     index: number,
   ) => {
@@ -131,10 +135,10 @@ export const SavedEndpointsPage = () => {
       return setIsNetworkChangeModalVisible(true);
     }
 
-    handleHorizonEndpointAction(endpoint);
+    handleEndpointAction(endpoint);
   };
 
-  const handleHorizonEndpointAction = (
+  const handleEndpointAction = (
     endpoint: SavedEndpointHorizon,
     isNetworkChange?: boolean,
   ) => {
@@ -146,6 +150,11 @@ export const SavedEndpointsPage = () => {
         selectNetwork(newNetwork);
       }
     }
+
+    trackEvent(TrackingEvent.ENDPOINTS_SAVED_VIEW, {
+      tab: saved.activeTab,
+      route: endpoint.route,
+    });
 
     setParams(endpoint.params);
     router.push(endpoint.route);
@@ -216,7 +225,7 @@ export const SavedEndpointsPage = () => {
                   size="md"
                   variant="tertiary"
                   type="button"
-                  onClick={() => handleViewHorizonEndpoint(e, idx)}
+                  onClick={() => handleViewEndpoint(e, idx)}
                 >
                   View
                 </Button>
@@ -240,13 +249,16 @@ export const SavedEndpointsPage = () => {
                   icon={<Icon.Trash01 />}
                   type="button"
                   onClick={() => {
-                    const updatedList = arrayItem.delete(
-                      savedEndpointsHorizon,
-                      idx,
-                    );
+                    const updatedList = localStorageSavedEndpointsHorizon
+                      .get()
+                      .filter((h) => h.timestamp !== e.timestamp);
 
                     localStorageSavedEndpointsHorizon.set(updatedList);
-                    setSavedEndpointsHorizon(updatedList);
+                    updateSavedHorizonEndpoints();
+
+                    trackEvent(TrackingEvent.ENDPOINTS_SAVED_DELETE, {
+                      tab: saved.activeTab,
+                    });
                   }}
                 ></Button>
               </Box>
@@ -327,7 +339,7 @@ export const SavedEndpointsPage = () => {
                   size="md"
                   variant="tertiary"
                   type="button"
-                  onClick={() => handleViewHorizonEndpoint(e, idx)}
+                  onClick={() => handleViewEndpoint(e, idx)}
                 >
                   View in API Explorer
                 </Button>
@@ -373,10 +385,12 @@ export const SavedEndpointsPage = () => {
                 <SavedItemTimestampAndDelete
                   timestamp={e.timestamp}
                   onDelete={() => {
-                    const updatedList = arrayItem.delete(savedRpcMethods, idx);
+                    const updatedList = localStorageSavedRpcMethods
+                      .get()
+                      .filter((r) => r.timestamp !== e.timestamp);
 
                     localStorageSavedRpcMethods.set(updatedList);
-                    setSavedRpcMethods(updatedList);
+                    updateSavedRpcRequests();
                   }}
                 />
               </Box>
@@ -389,7 +403,7 @@ export const SavedEndpointsPage = () => {
                 >
                   <PrettyJsonTextarea json={e.payload} label="Payload" />
                 </div>
-                <Box gap="md" direction="row" justify="end">
+                <Box gap="md" direction="row" justify="right" align="center">
                   <CopyJsonPayloadButton
                     jsonString={stringify(e.payload, null, 2) || ""}
                   />
@@ -406,35 +420,44 @@ export const SavedEndpointsPage = () => {
 
   return (
     <Box gap="md" data-testid="saved-requests-container">
-      <PageCard>
-        <TabView
-          heading={{ title: "Saved Requests" }}
-          tab1={{
-            id: "rpc",
-            label: "RPC Methods",
-            content: isRpcTab ? <RpcEndpoints /> : null,
-          }}
-          tab2={{
-            id: "horizon",
-            label: "Horizon Endpoints",
-            content: !isRpcTab ? <HorizonEndpoints /> : null,
-          }}
-          activeTabId={saved.activeTab}
-          onTabChange={(id) => {
-            updateSavedActiveTab(id);
-          }}
-        />
-      </PageCard>
+      <TabView
+        heading={{ title: "Saved Requests" }}
+        tab1={{
+          id: "rpc",
+          label: "RPC Methods",
+          content: isRpcTab ? (
+            <PageCard>
+              <RpcEndpoints />
+            </PageCard>
+          ) : null,
+        }}
+        tab2={{
+          id: "horizon",
+          label: "Horizon Endpoints",
+          content: !isRpcTab ? (
+            <PageCard>
+              <HorizonEndpoints />
+            </PageCard>
+          ) : null,
+        }}
+        activeTabId={saved.activeTab}
+        onTabChange={(id) => {
+          updateSavedActiveTab(id);
 
-      <Alert
+          trackEvent(TrackingEvent.ENDPOINTS_SAVED_TAB, {
+            tab: saved.activeTab,
+          });
+        }}
+      />
+
+      <Notification
         variant="primary"
         title="Looking for your saved transactions?"
-        placement="inline"
       >
         <NextLink href={Routes.SAVED_TRANSACTIONS} sds-variant="primary">
           See saved transactions
         </NextLink>
-      </Alert>
+      </Notification>
 
       <Modal
         visible={
@@ -467,7 +490,7 @@ export const SavedEndpointsPage = () => {
                 savedEndpointsHorizon[currentEndpointIndex];
 
               if (endpoint) {
-                handleHorizonEndpointAction(endpoint, true);
+                handleEndpointAction(endpoint, true);
               }
             }}
           >
@@ -505,6 +528,10 @@ export const SavedEndpointsPage = () => {
               updatedItems as SavedEndpointHorizon[],
             );
           }
+
+          trackEvent(TrackingEvent.ENDPOINTS_SAVED_EDIT, {
+            tab: saved.activeTab,
+          });
         }}
       />
     </Box>

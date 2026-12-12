@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Text, Button, Icon } from "@stellar/design-system";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Text, Button, Icon, Notification } from "@stellar/design-system";
 
 import { useStore } from "@/store/useStore";
 import { useFriendBot } from "@/query/useFriendBot";
@@ -12,6 +11,7 @@ import { useIsTestingNetwork } from "@/hooks/useIsTestingNetwork";
 import { useNetworkChanged } from "@/hooks/useNetworkChanged";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
 import { localStorageSavedKeypairs } from "@/helpers/localStorageSavedKeypairs";
+import { generateMnemonic, keypairFromMnemonic } from "@/helpers/sep5";
 
 import { GenerateKeypair } from "@/components/GenerateKeypair";
 import { ExpandBox } from "@/components/ExpandBox";
@@ -19,7 +19,10 @@ import { SuccessMsg } from "@/components/FriendBot/SuccessMsg";
 import { ErrorMsg } from "@/components/FriendBot/ErrorMsg";
 import { Box } from "@/components/layout/Box";
 import { PageCard } from "@/components/layout/PageCard";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { SaveToLocalStorageModal } from "@/components/SaveToLocalStorageModal";
+
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
 import "../styles.scss";
 
@@ -28,6 +31,7 @@ export default function CreateAccount() {
   const { reset } = account;
 
   const [secretKey, setSecretKey] = useState("");
+  const [recoveryPhrase, setRecoveryPhrase] = useState("");
   const [showAlert, setShowAlert] = useState<boolean>(false);
   const [isSaveModalVisible, setIsSaveModalVisible] = useState(false);
 
@@ -68,27 +72,35 @@ export default function CreateAccount() {
   const generateKeypair = () => {
     resetStates();
 
-    const keypair = Keypair.random();
+    // Generate 24-word mnemonic
+    const mnemonic = generateMnemonic();
+    const keypair = keypairFromMnemonic(mnemonic);
+    const publicKey = keypair.publicKey();
+    const secret = keypair.secret();
 
     if (IS_TESTING_NETWORK) {
-      account.updateKeypair(keypair.publicKey(), keypair.secret());
+      account.updateKeypair(publicKey, secret, mnemonic);
     } else {
-      account.updateKeypair(keypair.publicKey());
+      account.updateKeypair(publicKey);
     }
 
-    setSecretKey(keypair.secret());
+    setSecretKey(secret);
+    setRecoveryPhrase(mnemonic);
+
+    trackEvent(TrackingEvent.ACCOUNT_CREATE_GENERATE_KEYPAIR);
   };
 
   return (
     <div className="Account">
-      <PageCard heading="Keypair Generator">
+      <PageHeader heading="Keypair generator" />
+      <Text size="sm" as="div">
+        This keypair is generated temporarily for testing and experimentation on
+        the Stellar network. It exists only for the current browser session, and
+        you must save it to continue using it. Once the page is closed or
+        refreshed, the keypair cannot be recovered.
+      </Text>
+      <PageCard>
         <div className="Account__card">
-          <Text size="sm" as="div">
-            These keypairs can be used on the Stellar network where one is
-            required. For example, it can be used as an account master key,
-            account signer, and/or as a stellar-core node key.
-          </Text>
-
           <Box
             gap="sm"
             direction="row"
@@ -123,7 +135,7 @@ export default function CreateAccount() {
                       setIsSaveModalVisible(true);
                     }}
                   >
-                    Save Keypair
+                    Save keypair
                   </Button>
                 ) : null}
               </>
@@ -139,10 +151,11 @@ export default function CreateAccount() {
                   onClick={() => {
                     resetQuery();
                     refetch();
+                    trackEvent(TrackingEvent.ACCOUNT_CREATE_FUND_ACCOUNT);
                   }}
                   data-testid="fundAccount-button"
                 >
-                  Fund account with Friendbot
+                  Fund 10,000 XLM
                 </Button>
               ) : null}
             </>
@@ -154,6 +167,9 @@ export default function CreateAccount() {
                 <GenerateKeypair
                   publicKey={account.publicKey}
                   secretKey={IS_TESTING_NETWORK ? account.secretKey : secretKey}
+                  recoveryPhrase={
+                    IS_TESTING_NETWORK ? account.recoveryPhrase : recoveryPhrase
+                  }
                 />
               </div>
             </ExpandBox>
@@ -177,12 +193,29 @@ export default function CreateAccount() {
         }}
       />
 
+      {!IS_TESTING_NETWORK ? (
+        <Notification
+          variant="warning"
+          title="Please Avoid Using Private Keys Directly on Mainnet"
+        >
+          For your security, do not use your private key for accounts holding
+          significant funds when interacting with the Stellar’s mainnet.
+          Handling private keys manually increases the risk of loss, theft, or
+          accidental misuse. Instead, connect your wallet and sign transactions
+          securely. Wallets are designed to manage keys safely and protect your
+          assets.
+        </Notification>
+      ) : null}
+
       <SaveToLocalStorageModal
         type="save"
         itemTitle="Keypair"
         itemProps={{
           publicKey: account.publicKey,
-          secretKey: secretKey,
+          secretKey: IS_TESTING_NETWORK ? account.secretKey : secretKey,
+          recoveryPhrase: IS_TESTING_NETWORK
+            ? account.recoveryPhrase
+            : recoveryPhrase,
         }}
         allSavedItems={localStorageSavedKeypairs.get()}
         isVisible={isSaveModalVisible}
@@ -191,6 +224,7 @@ export default function CreateAccount() {
         }}
         onUpdate={(updatedItems) => {
           localStorageSavedKeypairs.set(updatedItems);
+          trackEvent(TrackingEvent.ACCOUNT_CREATE_SAVE);
         }}
       />
     </div>

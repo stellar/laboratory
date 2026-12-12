@@ -15,7 +15,7 @@ export const FEE_BUMP_TX_FIELDS = (feeBumpTx: FeeBumpTransaction) => [
   },
   {
     label: "Inner transaction hash",
-    value: feeBumpTx.innerTransaction.hash().toString("hex"),
+    value: Buffer.from(feeBumpTx.innerTransaction.hash()).toString("hex"),
   },
   {
     label: "Inner transaction source account",
@@ -48,7 +48,7 @@ export const TX_FIELDS = (transaction: Transaction) => [
     value: transaction.sequence,
   },
   {
-    label: "Transaction Fee (stroops)",
+    label: "Transaction fee (stroops)",
     value: transaction.fee,
   },
   {

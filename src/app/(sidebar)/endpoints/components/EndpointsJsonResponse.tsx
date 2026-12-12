@@ -1,12 +1,21 @@
-import { CustomKeyValueLinkMap, PrettyJson } from "@/components/PrettyJson";
+"use client";
+
 import { Routes } from "@/constants/routes";
+import { CustomKeyValueLinkMap, PrettyJson } from "@/components/PrettyJson";
+import { SdsLink } from "@/components/SdsLink";
 import { sanitizeArray } from "@/helpers/sanitizeArray";
+import { buildEndpointHref } from "@/helpers/buildEndpointHref";
+import { validate } from "@/validate";
 
 import { AnyObject } from "@/types/types";
-import { buildEndpointHref } from "@/helpers/buildEndpointHref";
-import { SdsLink } from "@/components/SdsLink";
 
-export const EndpointsJsonResponse = ({ json }: { json: AnyObject }) => {
+export const EndpointsJsonResponse = ({
+  json,
+  isCodeWrapped,
+}: {
+  json: AnyObject;
+  isCodeWrapped?: boolean;
+}) => {
   const handleLinkXdr = (val: string, key?: string) => {
     let xdrType = "";
 
@@ -30,6 +39,9 @@ export const EndpointsJsonResponse = ({ json }: { json: AnyObject }) => {
       case "header_xdr":
         xdrType = "LedgerHeader";
         break;
+      case "headerXdr":
+        xdrType = "LedgerHeaderHistoryEntry";
+        break;
       case "key":
         xdrType = "LedgerKey";
         break;
@@ -38,6 +50,9 @@ export const EndpointsJsonResponse = ({ json }: { json: AnyObject }) => {
         break;
       case "diagnosticEventsXdr":
         xdrType = "DiagnosticEvent";
+        break;
+      case "metadataXdr":
+        xdrType = "LedgerCloseMeta";
         break;
       default:
       // Do nothing
@@ -60,19 +75,35 @@ export const EndpointsJsonResponse = ({ json }: { json: AnyObject }) => {
     });
   };
 
+  const handleLinkTxHash = (val: string) => {
+    if (validate.getTransactionHashError(val)) {
+      return "";
+    }
+
+    return buildEndpointHref(Routes.TRANSACTION_DASHBOARD, {
+      transactionHash: val,
+    });
+  };
+
   const parseUrl = (val: string) => {
     if (!val) {
       return {};
     }
 
-    const url = new URL(val);
+    try {
+      const decodedUrl = decodeURIComponent(val);
+      const url = new URL(decodedUrl);
 
-    const paths = sanitizeArray(url.pathname.split("/")).map((pn) => {
-      // Remove { "%7B" character
-      return pn.replace("%7B", "");
-    });
+      const paths = sanitizeArray(url.pathname.split("/")).map((pn) => {
+        // Remove { "%7B" and } "%7D" characters
+        return pn.replaceAll("%7B", "").replaceAll("%7D", "");
+      });
 
-    return { paths, searchParams: url.searchParams };
+      return { paths, searchParams: url.searchParams };
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    } catch (e) {
+      return {};
+    }
   };
 
   const handleLinkHref = (val: string) => {
@@ -352,6 +383,12 @@ export const EndpointsJsonResponse = ({ json }: { json: AnyObject }) => {
     header_xdr: {
       getHref: handleLinkXdr,
     },
+    headerXdr: {
+      getHref: handleLinkXdr,
+    },
+    metadataXdr: {
+      getHref: handleLinkXdr,
+    },
     key: {
       getHref: handleLinkXdr,
       condition: (_: string, parentKey?: string, isRpcResponse?: boolean) => {
@@ -398,6 +435,13 @@ export const EndpointsJsonResponse = ({ json }: { json: AnyObject }) => {
         return true;
       },
     },
+    // Transaction
+    txHash: {
+      getHref: handleLinkTxHash,
+    },
+    hash: {
+      getHref: handleLinkTxHash,
+    },
   };
 
   const customValueLinkAction = (item: any, _: string, parentKey?: string) => {
@@ -421,6 +465,7 @@ export const EndpointsJsonResponse = ({ json }: { json: AnyObject }) => {
       json={json}
       customKeyValueLinkMap={customKeyValueLinkAction}
       customValueRenderer={customValueLinkAction}
+      isCodeWrapped={isCodeWrapped}
     />
   );
 };

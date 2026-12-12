@@ -1,19 +1,26 @@
 import {
   FeeBumpTransaction,
   Keypair,
+  Networks,
   StrKey,
   Transaction,
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
-import LedgerTransportWebUSB from "@ledgerhq/hw-transport-webusb";
+import TransportWebHID from "@ledgerhq/hw-transport-webhid";
 import Str from "@ledgerhq/hw-app-str";
 import TrezorConnect, { StellarSignedTx } from "@trezor/connect-web";
-import transformTransaction from "@trezor/connect-plugin-stellar";
-
-import { LedgerErrorResponse } from "@/types/types";
 
 import { validate } from "@/validate";
+import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
+import {
+  assertTrezorCanSign,
+  needsTrezorObjectForm,
+  transformTrezorTransaction,
+} from "@/helpers/trezorTransform";
+import { getErrorMessage } from "@/helpers/errorUtils";
+
+import { LedgerErrorResponse } from "@/types/types";
 
 /* Build Transaction related */
 export type FeeBumpedTxResponse = {
@@ -40,10 +47,11 @@ const buildFeeBumpTx = ({
   let innerTx: Transaction;
 
   try {
-    innerTx = TransactionBuilder.fromXDR(
+    innerTx = TransactionBuilder.fromXdr(
       innerTxXdr,
       networkPassphrase,
     ) as Transaction;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
   } catch (e) {
     result.errors.push("Invalid inner transaction XDR.");
     return result;
@@ -61,7 +69,7 @@ const buildFeeBumpTx = ({
       innerTx,
       networkPassphrase,
     );
-    result.xdr = feeBumpTx.toEnvelope().toXDR("base64");
+    result.xdr = feeBumpTx.toEnvelope().toXdr("base64");
   } catch (err) {
     if (err instanceof Error) {
       result.errors.push(err.message);
@@ -85,7 +93,7 @@ const secretKeySignature = ({
   successMsg?: string;
   errorMsg?: string;
 } => {
-  const tx = TransactionBuilder.fromXDR(txXdr, networkPassphrase);
+  const tx = TransactionBuilder.fromXdr(txXdr, networkPassphrase);
   const signature: xdr.DecoratedSignature[] = [];
 
   // Validate secret keys
@@ -120,6 +128,34 @@ const secretKeySignature = ({
     signature,
     successMsg: `Successfully added ${signature.length} signature${signature.length == 1 ? "" : "s"}`,
   };
+};
+
+/**
+ * Wraps a signature returned by a hardware wallet as a decorated signature,
+ * after checking it is a valid signature of the transaction hash by the
+ * device's public key. Throws otherwise, so a signature the network would
+ * reject is never added to the transaction.
+ */
+const getVerifiedHardwareSignature = ({
+  publicKey,
+  signature,
+  transaction,
+}: {
+  publicKey: string;
+  signature: Uint8Array;
+  transaction: FeeBumpTransaction | Transaction;
+}): xdr.DecoratedSignature[] => {
+  const keyPair = Keypair.fromPublicKey(publicKey);
+
+  if (!keyPair.verify(transaction.hash(), signature)) {
+    throw new Error(
+      "The hardware wallet returned a signature that doesn’t match this transaction, so it wasn’t added. Try signing again.",
+    );
+  }
+
+  return [
+    new xdr.DecoratedSignature({ hint: keyPair.signatureHint(), signature }),
+  ];
 };
 
 const signWithLedger = async ({
@@ -165,25 +201,25 @@ const signWithLedger = async ({
       if (isHash) {
         const { signature } = await ledgerApi.signHash(
           bipPath,
-          transaction.hash(),
+          Buffer.from(transaction.hash()),
         );
         ledgerSignature = signature;
       } else {
         const { signature } = await ledgerApi.signTransaction(
           bipPath,
-          transaction.signatureBase(),
+          Buffer.from(transaction.signatureBase()),
         );
         ledgerSignature = signature;
       }
 
-      const keyPair = Keypair.fromPublicKey(publicKey);
-      const hint = keyPair.signatureHint();
-      const decorated = new xdr.DecoratedSignature({
-        hint,
-        signature: ledgerSignature,
-      });
-
-      return { signature: [decorated], error: undefined };
+      return {
+        signature: getVerifiedHardwareSignature({
+          publicKey,
+          signature: ledgerSignature,
+          transaction,
+        }),
+        error: undefined,
+      };
     } catch (error) {
       const ledgerError = error as LedgerErrorResponse;
       return { signature: undefined, error: onError(ledgerError) };
@@ -191,7 +227,18 @@ const signWithLedger = async ({
   };
 
   try {
-    const transport = await LedgerTransportWebUSB.request();
+    // Close existing connections to avoid the "device already open" error
+    const existingTransports = await TransportWebHID.list();
+
+    await Promise.all(
+      existingTransports.map((existingTransport) =>
+        existingTransport.close().catch(() => {
+          // Ignore close errors - the device might already be closed
+        }),
+      ),
+    );
+
+    const transport = await TransportWebHID.request();
     const ledgerApi = new Str(transport);
     return await signTxWithLedger(ledgerApi, isHash);
   } catch (error) {
@@ -200,58 +247,132 @@ const signWithLedger = async ({
   }
 };
 
+const TREZOR_MANIFEST = {
+  appName: "Stellar Lab",
+  email: "accounts+trezor@stellar.org",
+  appUrl: "https://lab.stellar.org/",
+};
+
+let trezorInit: Promise<void> | undefined;
+
+/**
+ * Initializes Trezor Connect once per page load. In "auto" mode Connect uses
+ * Trezor Suite Desktop when it is running and the Suite Web tab otherwise.
+ */
+const initTrezorConnect = () => {
+  if (!trezorInit) {
+    trezorInit = TrezorConnect.init({
+      manifest: TREZOR_MANIFEST,
+      coreMode: "auto",
+    }).catch((error) => {
+      trezorInit = undefined;
+      throw error;
+    });
+  }
+
+  return trezorInit;
+};
+
+/** Initializes Trezor Connect ahead of signing; errors surface on sign. */
+const prepareTrezor = () => initTrezorConnect().catch(() => undefined);
+
+const getTrezorErrorMessage = (error: {
+  code?: string;
+  message?: string;
+}): string => {
+  const reason = error.message || error.code || "";
+
+  if (reason.includes("popup-blocked")) {
+    return `The browser blocked the Trezor Suite tab. Allow popups for this site and try again. (${reason})`;
+  }
+
+  if (reason.includes("iframe-blocked") || reason.includes("iframe-timeout")) {
+    return `The Trezor Suite bootstrap frame could not load. Check content blockers and the Content Security Policy for suite.trezor.io. (${reason})`;
+  }
+
+  if (error.code === "Browser_LocalNetworkPermissionMissing") {
+    return 'The browser denied this site access to Trezor Suite Desktop. Allow "apps on your device" (local network access) for this site and try again.';
+  }
+
+  if (error.message && error.code && !error.message.includes(error.code)) {
+    return `${error.message} (${error.code})`;
+  }
+
+  return reason || "Couldn't sign transaction with Trezor device.";
+};
+
 const signWithTrezor = async ({
   bipPath,
   transaction,
 }: {
   bipPath: string;
-  transaction: Transaction;
+  transaction: Transaction | FeeBumpTransaction;
 }): Promise<{
   signature: xdr.DecoratedSignature[] | undefined;
   error: string | undefined;
 }> => {
-  TrezorConnect.manifest({
-    email: "accounts+trezor@stellar.org",
-    appUrl: "https://lab.stellar.org/",
-  });
+  if (!(transaction instanceof Transaction)) {
+    return {
+      signature: undefined,
+      error: "Trezor does not support signing fee bump transactions.",
+    };
+  }
 
   try {
-    const trezorParams = transformTransaction(bipPath, transaction);
-    const response = await TrezorConnect.stellarSignTransaction(trezorParams);
+    // Both throw early for anything Trezor cannot sign as is.
+    assertTrezorCanSign(transaction);
+    const trezorTransaction = transformTrezorTransaction(transaction);
+
+    await initTrezorConnect();
+
+    const { networkPassphrase } = transaction;
+    const isTestnet = networkPassphrase === Networks.TESTNET;
+    const isPublic = networkPassphrase === Networks.PUBLIC;
+
+    // Connect's XDR form picks the network from a `testnet` boolean
+    // (true → testnet, false → public), so other networks need the object form.
+    const canUseXdrForm =
+      (isPublic || isTestnet) && !needsTrezorObjectForm(transaction);
+
+    const response = await TrezorConnect.stellarSignTransaction(
+      canUseXdrForm
+        ? { path: bipPath, xdrBase64: transaction.toXdr(), testnet: isTestnet }
+        : { path: bipPath, networkPassphrase, transaction: trezorTransaction },
+    );
 
     if (response.success) {
       return {
-        signature: getTrezorDecoratedSignature(response.payload),
+        signature: getTrezorDecoratedSignature(response.payload, transaction),
         error: undefined,
       };
     } else {
-      const errorPayload = response.payload as { error: string };
       return {
         signature: undefined,
-        error:
-          errorPayload.error || "Couldn't sign transaction with Trezor device.",
+        error: getTrezorErrorMessage(response.error),
       };
     }
   } catch (error) {
     return {
       signature: undefined,
-      error: `Couldn't sign transaction with Trezor device. Details: ${error}`,
+      error: getTrezorErrorMessage({
+        code: (error as { code?: string })?.code,
+        message: getErrorMessage(error),
+      }),
     };
   }
 };
 
 const getTrezorDecoratedSignature = (
   payload: StellarSignedTx,
+  transaction: Transaction,
 ): xdr.DecoratedSignature[] => {
-  const signature = Buffer.from(payload.signature, "hex");
   const publicKeyBytes = Buffer.from(payload.publicKey, "hex");
-  const encodedPublicKey = StrKey.encodeEd25519PublicKey(publicKeyBytes);
 
-  const keyPair = Keypair.fromPublicKey(encodedPublicKey);
-  const hint = keyPair.signatureHint();
-  const decorated = new xdr.DecoratedSignature({ hint, signature });
-
-  return [decorated];
+  return getVerifiedHardwareSignature({
+    publicKey: StrKey.encodeEd25519PublicKey(publicKeyBytes),
+    signature: Buffer.from(payload.signature, "hex"),
+    transaction,
+  });
 };
 
 const extractLastSignature = ({
@@ -261,16 +382,81 @@ const extractLastSignature = ({
   txXdr: string;
   networkPassphrase: string;
 }) => {
-  const tx = TransactionBuilder.fromXDR(txXdr, networkPassphrase);
+  const tx = TransactionBuilder.fromXdr(txXdr, networkPassphrase);
   const lastSig = tx.signatures.slice(-1);
 
   return lastSig.length === 1 ? lastSig : undefined;
 };
 
+const extractSignaturesFromTx = ({
+  txXdr,
+  networkPassphrase,
+}: {
+  txXdr: string;
+  networkPassphrase: string;
+}): { signature: string; hint: string }[] => {
+  try {
+    const tx = TransactionBuilder.fromXdr(txXdr, networkPassphrase);
+
+    return tx.signatures.map((sig) => ({
+      signature: Buffer.from(sig.signature.toBytes()).toString("hex"),
+      hint: Buffer.from(sig.hint.toBytes()).toString("hex"),
+    }));
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  } catch (e) {
+    return [];
+  }
+};
+
 const decoratedSigFromHexSig = (
   hexSigs: { signature: string; publicKey: string }[],
+  existingSigs: { signature: string; hint: string }[] = [],
 ) => {
   try {
+    // Check for duplicate public keys
+    const publicKeys = hexSigs.map((item) => item.publicKey);
+    const seenKeys = new Set<string>();
+
+    for (const key of publicKeys) {
+      if (seenKeys.has(key)) {
+        throw `Duplicate signer detected: ${shortenStellarAddress(key)}. Every account can only sign once.`;
+      }
+      seenKeys.add(key);
+    }
+
+    // Check for duplicate signatures within new signatures
+    const signatures = hexSigs.map((item) => item.signature);
+    const seenSignatures = new Set<string>();
+
+    for (const sig of signatures) {
+      if (seenSignatures.has(sig)) {
+        throw `Duplicate signature detected. The same signature cannot be used multiple times.`;
+      }
+      seenSignatures.add(sig);
+    }
+
+    // Check for duplicate signatures against existing transaction signatures
+    const existingSignatures = existingSigs.map((item) => item.signature);
+
+    for (const newSig of signatures) {
+      if (existingSignatures.includes(newSig)) {
+        throw `Signature already exists in transaction. The same signature cannot be used multiple times.`;
+      }
+    }
+
+    // Check for duplicate public keys against existing transaction signatures
+    // We need to compare signature hints (derived from public keys) with existing hints
+    for (const hexSig of hexSigs) {
+      const keypair = Keypair.fromPublicKey(hexSig.publicKey);
+      const newHint = Buffer.from(keypair.signatureHint()).toString("hex");
+
+      const existingHints = existingSigs.map((item) => item.hint);
+
+      if (existingHints.includes(newHint)) {
+        throw `Signer ${shortenStellarAddress(hexSig.publicKey)} has already signed this transaction.`;
+      }
+    }
+
     const decoratedSig = hexSigs.reduce((decorated, item) => {
       const sig = Buffer.from(item.signature, "hex");
       const keypair = Keypair.fromPublicKey(item.publicKey);
@@ -301,7 +487,10 @@ export const txHelper = {
   buildFeeBumpTx,
   signWithLedger,
   signWithTrezor,
+  prepareTrezor,
+  getVerifiedHardwareSignature,
   extractLastSignature,
+  extractSignaturesFromTx,
   secretKeySignature,
   decoratedSigFromHexSig,
 };

@@ -1,0 +1,444 @@
+@use "./utils.scss" as *;
+
+// =============================================================================
+// Shared: HomeSection (src/components/Home/Section.tsx)
+//
+// Also consumed by the Endpoints landing page, so these three classes must be
+// kept even though the redesigned homepage no longer uses HomeSection.
+// =============================================================================
+.Lab__home {
+  &__section {
+    padding: 0 pxToRem(24px);
+    background-color: var(--sds-clr-gray-01);
+
+    @media screen and (max-width: 1040px) {
+      padding: 0 pxToRem(16px);
+    }
+  }
+
+  &__content {
+    width: clamp(pxToRem(672px), 100%, pxToRem(960px));
+    margin: 0 auto;
+
+    @media screen and (max-width: 1040px) {
+      width: 100%;
+    }
+  }
+
+  &__eyebrow {
+    font-size: pxToRem(16px);
+    line-height: pxToRem(24px);
+    color: var(--sds-clr-lilac-11);
+    font-weight: var(--sds-fw-semi-bold);
+  }
+}
+
+// =============================================================================
+// Landing page (src/app/page.tsx)
+//
+// The page sets data-no-padding, which the layout uses to drop the container's
+// padding and paint it gray-01 full width (see globals.scss). This file then
+// owns the page's own column, spacing, and section styles.
+// =============================================================================
+.Lab__home {
+  padding: 0 pxToRem(32px);
+
+  @media screen and (max-width: 1040px) {
+    padding: 0 pxToRem(16px);
+  }
+
+  // The 960 column, centred within the content area.
+  &__column {
+    width: 100%;
+    max-width: pxToRem(960px);
+    margin: 0 auto;
+    padding-top: pxToRem(75px);
+  }
+
+  &__hero {
+    h1 {
+      color: var(--sds-clr-gray-12);
+    }
+
+    &__subtitle {
+      color: var(--sds-clr-gray-11);
+    }
+  }
+
+  // "What are you building?" input (src/components/Home/AskInput.tsx)
+  &__ask {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: pxToRem(88px);
+    padding: pxToRem(16px);
+    background-color: var(--sds-clr-gray-01);
+    border: 1px solid var(--sds-clr-gray-06);
+    border-radius: pxToRem(24px);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.03);
+
+    &:focus-within {
+      border-color: var(--sds-clr-gray-08);
+    }
+
+    // SDS Textarea (fieldSize="lg": 16px / 24px) drawn borderless inside the
+    // pill, which owns the border and focus state. Nested under the block so
+    // it outranks SDS's `.Textarea textarea` rules.
+    .Textarea {
+      --Textarea-color-background: transparent;
+      --Textarea-color-border: transparent;
+      --Textarea-color-border-hover: transparent;
+      --Textarea-color-text: var(--sds-clr-gray-12);
+      --Textarea-padding-vertical: #{pxToRem(2px)};
+      --Textarea-padding-horizontal: #{pxToRem(2px)};
+      --Textarea-border-radius: 0;
+      --Textarea-box-shadow-color: transparent;
+
+      textarea {
+        resize: none;
+
+        &::placeholder {
+          color: var(--sds-clr-gray-11);
+        }
+      }
+    }
+
+    &__footer {
+      display: flex;
+      justify-content: flex-end;
+      padding-top: pxToRem(8px);
+    }
+  }
+
+  // Full content width, not the 960 column.
+  &__footer {
+    margin-top: pxToRem(32px);
+    padding: pxToRem(24px) 0;
+    color: var(--sds-clr-gray-11);
+    font-size: pxToRem(12px);
+    line-height: pxToRem(18px);
+  }
+}
+
+// =============================================================================
+// SectionHeader (src/components/Home/SectionHeader.tsx)
+// =============================================================================
+.SectionHeader {
+  h2 {
+    color: var(--sds-clr-gray-12);
+  }
+
+  &__description {
+    color: var(--sds-clr-gray-11);
+    text-wrap: pretty;
+  }
+}
+
+// =============================================================================
+// CardGrid (src/components/Home/CardGrid.tsx)
+//
+// The gap IS the divider: the container paints the border colour and the cells
+// paint over it, leaving 1px hairlines between cells.
+// =============================================================================
+.CardGrid {
+  --CardGrid-columns: 4;
+
+  display: grid;
+  grid-template-columns: repeat(var(--CardGrid-columns), 1fr);
+  gap: 1px;
+  background-color: var(--sds-clr-gray-06);
+  border: 1px solid var(--sds-clr-gray-06);
+  border-radius: pxToRem(16px);
+  overflow: hidden;
+
+  &[data-columns="3"] {
+    --CardGrid-columns: 3;
+  }
+
+  // Borderless: no visible outer border or radius, but the border is kept at
+  // 1px transparent so the column math and the content inset stay identical to
+  // the bordered grid — that's what lines the two rows up on the same left
+  // edge. background-clip keeps the gray-06 fill off the transparent border, so
+  // it shows only through the 1px column gaps.
+  &[data-is-borderless="true"] {
+    border-color: transparent;
+    border-radius: 0;
+    background-clip: padding-box;
+  }
+
+  &__cell {
+    display: flex;
+    flex-direction: column;
+    // Cells match the page (gray-01), separated by dividers only. Set
+    // explicitly because the container paints gray-06 to draw the dividers.
+    background-color: var(--sds-clr-gray-01);
+    padding: pxToRem(24px);
+    // Cells in a row must match height for the dividers to run full-bleed.
+    height: 100%;
+    text-wrap: pretty;
+  }
+
+  // Cells rendered as links: strip the anchor defaults, keep the card shape.
+  &__cell[data-is-link="true"] {
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  // Only bordered cells hover as a whole. Borderless cells decide their own
+  // hover (Explore & inspect lights its tile border instead).
+  &:not([data-is-borderless="true"]) {
+    @media (hover: hover) {
+      .CardGrid__cell[data-is-link="true"]:hover {
+        background-color: var(--sds-clr-gray-02);
+      }
+    }
+  }
+
+  // 4 columns step down to 2, then 1. 3 columns go straight to a single
+  // column: at 2 they'd leave an empty slot painted in the divider colour.
+  @media screen and (max-width: 900px) {
+    --CardGrid-columns: 2;
+
+    &[data-columns="3"] {
+      --CardGrid-columns: 1;
+    }
+  }
+
+  @media screen and (max-width: 560px) {
+    --CardGrid-columns: 1;
+  }
+}
+
+// =============================================================================
+// StartBuilding (src/components/Home/StartBuilding.tsx)
+// =============================================================================
+.StartBuilding {
+  &__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: pxToRem(8px);
+    color: var(--sds-clr-gray-12);
+    margin-bottom: pxToRem(8px);
+
+    svg {
+      flex-shrink: 0;
+      width: pxToRem(16px);
+      height: pxToRem(16px);
+      color: var(--sds-clr-gray-12);
+    }
+  }
+
+  &__description {
+    color: var(--sds-clr-gray-11);
+  }
+}
+
+// =============================================================================
+// ExploreInspect (src/components/Home/ExploreInspect.tsx)
+// =============================================================================
+.ExploreInspect {
+  &__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: pxToRem(40px);
+    height: pxToRem(40px);
+    background-color: var(--sds-clr-gray-01);
+    border: 1px solid var(--sds-clr-lilac-06);
+    border-radius: pxToRem(8px);
+    margin-bottom: pxToRem(16px);
+    transition: border-color 0.15s ease;
+
+    svg {
+      width: pxToRem(20px);
+      height: pxToRem(20px);
+      color: var(--sds-clr-lilac-11);
+    }
+  }
+
+  // Nested one level deeper to beat SDS's `.Text { margin: 0 }`, which is the
+  // same specificity and would otherwise win on source order.
+  & &__body {
+    color: var(--sds-clr-gray-11);
+    text-wrap: pretty;
+  }
+
+  &__title {
+    color: var(--sds-clr-gray-12);
+    font-weight: var(--sds-fw-semi-bold);
+  }
+
+  @media (hover: hover) {
+    .CardGrid__cell:hover &__tile {
+      border-color: var(--sds-clr-lilac-11);
+    }
+  }
+}
+
+// =============================================================================
+// NetworkPicker (src/components/Home/NetworkPicker.tsx)
+// =============================================================================
+.NetworkPicker {
+  &__indicator[data-is-active="false"] .NetworkIndicator__dot[data-network] {
+    --NetworkSelector-dot-color: var(--sds-clr-gray-09);
+  }
+
+  &__description {
+    color: var(--sds-clr-gray-11);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: pxToRem(8px);
+    // Pin the action row to the bottom so all three cards align regardless of
+    // description length.
+    margin-top: auto;
+    padding-top: pxToRem(16px);
+  }
+
+  &__status {
+    display: flex;
+    align-items: center;
+    gap: pxToRem(6px);
+    color: var(--sds-clr-green-11);
+    // Match the 32px button height so the active card doesn't shift.
+    min-height: pxToRem(32px);
+
+    svg {
+      flex-shrink: 0;
+      width: pxToRem(14px);
+      height: pxToRem(14px);
+    }
+  }
+}
+
+// =============================================================================
+// LearnByBuilding (src/components/Home/LearnByBuilding.tsx)
+// =============================================================================
+.LearnByBuilding {
+  &__title {
+    color: var(--sds-clr-gray-12);
+  }
+
+  &__thumbnail {
+    display: block;
+    position: relative;
+    height: pxToRem(72px);
+    border-radius: pxToRem(4px);
+    overflow: hidden;
+    background-color: var(--sds-clr-gray-03);
+    margin-bottom: pxToRem(16px);
+    cursor: pointer;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    @media (hover: hover) {
+      &:hover .LearnByBuilding__play {
+        transform: translate(-50%, -50%) scale(1.08);
+      }
+    }
+  }
+
+  // A filled disc so it reads as "video" on top of a busy screenshot. gray-12
+  // on base-00 is theme-correct in both modes.
+  &__play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: pxToRem(40px);
+    height: pxToRem(40px);
+    border-radius: 50%;
+    background-color: var(--sds-clr-gray-12);
+    transition: transform 0.15s ease;
+
+    svg {
+      width: pxToRem(16px);
+      height: pxToRem(16px);
+      color: var(--sds-clr-base-00);
+      // Play is a closed triangle path, so filling it reads solid.
+      fill: currentColor;
+      // Optical centring — a triangle's visual mass sits left of its box.
+      margin-left: pxToRem(2px);
+    }
+  }
+
+  &__description {
+    color: var(--sds-clr-gray-11);
+    margin-top: pxToRem(4px);
+  }
+
+  &__viewAll {
+    display: flex;
+    justify-content: flex-end;
+
+    // Every SDS Button variant paints a border; neutralise the colour variables
+    // to get a text-only affordance while keeping sizing, icon slot, and focus.
+    .Button {
+      --Button-color-border-default: transparent;
+      --Button-color-background-default: transparent;
+      --Button-color-border-hover: transparent;
+      --Button-color-background-hover: transparent;
+      --Button-color-border-active: transparent;
+      --Button-color-background-active: transparent;
+
+      padding-left: 0;
+      padding-right: 0;
+
+      @media (hover: hover) {
+        &:hover {
+          --Button-color-text-hover: var(--sds-clr-lilac-11);
+          --Button-color-icon-hover: var(--sds-clr-lilac-11);
+        }
+      }
+    }
+  }
+}
+
+// =============================================================================
+// SaveAndShare (src/components/Home/SaveAndShare.tsx)
+// =============================================================================
+.SaveAndShare {
+  display: flex;
+  align-items: flex-start;
+  gap: pxToRem(28px);
+
+  &__copy {
+    flex: 0 0 pxToRem(341px);
+    max-width: pxToRem(341px);
+  }
+
+  &__art {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      max-width: pxToRem(591px);
+      height: auto;
+    }
+  }
+
+  @media screen and (max-width: 900px) {
+    flex-direction: column;
+
+    &__copy {
+      flex: 1 1 auto;
+      max-width: none;
+    }
+  }
+}

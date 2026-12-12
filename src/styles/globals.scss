@@ -22,9 +22,26 @@
   @media screen and (max-width: 1040px) {
     position: relative;
     z-index: 10;
+  }
+
+  .Modal {
+    &__content {
+      grid-template-rows: minmax(0, max-content) fit-content(24rem) minmax(
+          0,
+          max-content
+        );
+    }
 
     .Card {
-      --Card-padding: #{pxToRem(16px)};
+      height: fit-content;
+    }
+  }
+
+  .ModalFooter {
+    &--stack {
+      .CopyText__content {
+        width: 100%;
+      }
     }
   }
 }
@@ -39,6 +56,11 @@
   min-height: 0;
   color: var(--sds-clr-gray-11);
   background-color: var(--sds-clr-gray-02);
+
+  &__header {
+    position: relative;
+    z-index: 20;
+  }
 
   // ===========================================================================
   // Generic
@@ -58,6 +80,14 @@
     color: var(--sds-clr-green-11) !important;
   }
 
+  .error-message {
+    color: var(--sds-clr-red-11) !important;
+  }
+
+  .info-message {
+    color: var(--sds-clr-gray-11) !important;
+  }
+
   // SDS logos have hard coded fill colors, adjusting that here for GitHub icon
   .Link--withLogo {
     svg {
@@ -66,6 +96,82 @@
       g > path {
         fill: currentColor;
       }
+    }
+  }
+
+  .Link--external {
+    gap: pxToRem(4px);
+    align-items: center;
+
+    svg {
+      // GitHub icon
+      g[clip-path="url(#github_svg__a)"] path {
+        fill: currentColor !important;
+      }
+    }
+  }
+
+  .CodeBox {
+    background-color: var(--sds-clr-gray-02);
+    padding: pxToRem(8px);
+    border-radius: pxToRem(8px);
+    white-space: normal;
+    word-break: break-word;
+    height: 100%;
+  }
+
+  .Alert__content__textContainer div {
+    & > div:not(:last-child) {
+      margin-bottom: pxToRem(10px);
+    }
+  }
+
+  .MaintenanceBanner {
+    font-size: pxToRem(14px);
+    line-height: pxToRem(20px);
+    font-weight: var(--sds-fw-regular);
+
+    padding: pxToRem(8px) pxToRem(24px);
+    border-bottom: 1px solid var(--sds-clr-gray-06);
+
+    @media screen and (max-width: 1040px) {
+      padding: pxToRem(8px) pxToRem(16px);
+    }
+
+    &__header {
+      svg:first-child {
+        stroke: var(--sds-clr-lilac-09);
+        width: pxToRem(16px);
+        height: pxToRem(16px);
+      }
+
+      .IconButton {
+        svg {
+          transform: rotate(0deg);
+          transition: transform ease-in-out 200ms;
+        }
+
+        &[data-is-expanded="true"] {
+          svg {
+            transform: rotate(180deg);
+          }
+        }
+      }
+    }
+
+    &__message {
+      text-align: center;
+      color: var(--sds-clr-gray-12);
+
+      p {
+        font-size: inherit;
+        line-height: inherit;
+        color: inherit;
+      }
+    }
+
+    .Badge {
+      flex-shrink: 0;
     }
   }
 
@@ -89,7 +195,7 @@
       align-items: center;
       justify-content: space-between;
       gap: pxToRem(24px);
-      padding: pxToRem(8px) pxToRem(32px);
+      padding: pxToRem(8px) pxToRem(24px);
 
       @media screen and (max-width: 1040px) {
         padding: pxToRem(16px);
@@ -117,23 +223,76 @@
         }
 
         .Select__icon {
-          right: auto;
-          left: pxToRem(8px);
-          top: pxToRem(4px);
-          width: pxToRem(24px);
-          height: pxToRem(24px);
-          border: 1px solid var(--sds-clr-gray-06);
-          border-radius: pxToRem(24px);
-
-          svg {
-            width: pxToRem(16px);
-            height: pxToRem(16px);
-          }
+          display: none;
         }
 
         .Select__container {
           padding-left: 20px;
         }
+      }
+    }
+
+    &__navIcon {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+
+      svg {
+        display: block;
+        width: pxToRem(14px);
+        height: pxToRem(14px);
+        stroke: var(--sds-clr-gray-09);
+        position: absolute;
+        top: pxToRem(3px);
+        left: pxToRem(0);
+        transform: translateX(0);
+        transition: transform cubic-bezier(0.65, 0.05, 0.36, 1) 500ms;
+      }
+
+      &[data-is-hidden="false"] {
+        svg {
+          &:nth-child(1) {
+            transform: translateX(pxToRem(22px));
+          }
+
+          &:nth-child(2) {
+            transform: translateX(0);
+          }
+        }
+      }
+
+      &[data-is-hidden="true"] {
+        svg {
+          &:nth-child(1) {
+            transform: translateX(pxToRem(-1px));
+          }
+
+          &:nth-child(2) {
+            transform: translateX(pxToRem(-22px));
+          }
+        }
+      }
+    }
+
+    &__mobileNav {
+      position: relative;
+
+      svg {
+        width: pxToRem(18px);
+        height: pxToRem(18px);
+        position: absolute;
+        top: pxToRem(8px);
+        left: pxToRem(4px);
+        stroke: var(--sds-clr-gray-09);
+        pointer-events: none;
+      }
+    }
+
+    &__left {
+      .Button {
+        width: pxToRem(34px);
+        height: pxToRem(34px);
       }
     }
 
@@ -217,20 +376,48 @@
       pxToRem(296px)
       1fr;
     overflow: hidden;
+    transition: grid-template-columns cubic-bezier(0.65, 0.05, 0.36, 1) 500ms;
+
+    &[data-is-hidden="true"] {
+      grid-template-columns:
+        0
+        1fr;
+
+      .LabLayout__sidebar {
+        transform: translateX(pxToRem(-296px));
+        opacity: 0;
+      }
+    }
   }
 
   // Content
   &__container {
     padding: pxToRem(32px);
     overflow-x: auto;
+    // Always reserve space for the vertical scrollbar so the content width
+    // doesn't shift between short pages (no scrollbar) and long pages
+    scrollbar-gutter: stable;
 
     @media screen and (max-width: 1040px) {
       padding: pxToRem(16px);
     }
+
+    // Pages with a sticky flow footer: the footer itself sits flush with the
+    // bottom edge, so drop the bottom padding (the footer's 80px height keeps
+    // the buttons centered, 24px above and below)
+    &:has(.TransactionFlowFooter) {
+      padding-bottom: 0;
+    }
+
+    // Remove padding for full content width background
+    &:has([data-no-padding="true"]) {
+      padding: 0;
+      background-color: var(--sds-clr-gray-01);
+    }
   }
 
   &__content {
-    width: clamp(pxToRem(672px), 100%, pxToRem(960px));
+    width: clamp(pxToRem(672px), 100%, pxToRem(1280px));
     position: relative;
     margin: 0 auto;
     display: flex;
@@ -240,6 +427,11 @@
 
     @media screen and (max-width: 1040px) {
       width: 100%;
+    }
+
+    &:has([data-no-padding="true"]) {
+      width: 100%;
+      gap: 0;
     }
   }
 
@@ -258,14 +450,25 @@
     display: grid;
     grid-template-columns: 1fr;
     grid-template-rows: 1fr;
+    min-width: pxToRem(296px);
+    overflow-y: hidden;
+    transform: translateX(0);
+    transition:
+      transform cubic-bezier(0.65, 0.05, 0.36, 1) 400ms,
+      opacity cubic-bezier(0.65, 0.05, 0.36, 1) 400ms;
+    opacity: 1;
 
     &--top {
       overflow-x: auto;
-      padding: pxToRem(32px);
+      padding: pxToRem(24px);
       padding-bottom: pxToRem(16px);
       display: flex;
       flex-direction: column;
-      gap: pxToRem(12px);
+      gap: pxToRem(4px);
+
+      & > .SidebarLink {
+        margin-left: pxToRem(-12px);
+      }
     }
 
     &__section {
@@ -287,9 +490,9 @@
       justify-content: space-between;
 
       padding-top: pxToRem(16px);
-      padding-bottom: pxToRem(16px);
-      padding-left: pxToRem(32px);
-      padding-right: pxToRem(32px);
+      padding-bottom: pxToRem(20px);
+      padding-left: pxToRem(24px);
+      padding-right: pxToRem(24px);
 
       .SidebarLink {
         justify-content: flex-start;
@@ -342,19 +545,22 @@
 
 .SidebarLink {
   --SidebarLink-color: var(--sds-clr-gray-11);
-  justify-content: space-between;
+  --Nav-navLink-background: transparent;
 
   font-size: pxToRem(14px);
   line-height: pxToRem(20px);
   font-weight: var(--sds-fw-medium);
   color: var(--SidebarLink-color);
+  background-color: var(--Nav-navLink-background);
   transition:
     color var(--sds-anim-transition-default),
-    font-weight var(--sds-anim-transition-default);
+    background-color var(--sds-anim-transition-default);
   text-decoration: none;
   display: flex;
   align-items: center;
   gap: pxToRem(4px);
+  padding: pxToRem(4px) 0;
+  border-radius: pxToRem(4px);
 
   svg {
     display: block;
@@ -363,38 +569,52 @@
     stroke: var(--SidebarLink-color);
   }
 
+  &__label {
+    display: flex;
+    align-items: center;
+    gap: pxToRem(4px);
+  }
+
   @media (hover: hover) {
     &:hover {
-      --SidebarLink-color: var(--sds-clr-lilac-11);
-      font-weight: var(--sds-fw-semi-bold);
+      --SidebarLink-color: var(--sds-clr-gray-12);
+    }
+  }
+
+  &[data-is-active] {
+    padding-left: pxToRem(12px);
+    padding-right: pxToRem(12px);
+
+    @media (hover: hover) {
+      &:hover {
+        --SidebarLink-color: var(--sds-clr-lilac-11);
+        --Nav-navLink-background: var(--sds-clr-lilac-04);
+      }
     }
   }
 
   &[data-is-active="true"] {
     --SidebarLink-color: var(--sds-clr-lilac-11);
+    --Nav-navLink-background: var(--sds-clr-lilac-04);
     cursor: default;
-    font-weight: var(--sds-fw-semi-bold);
     pointer-events: none;
     position: relative;
+    font-weight: var(--sds-fw-semi-bold);
   }
 
   &__toggle {
     --SidebarLink-rotate: 0;
     cursor: pointer;
+    justify-content: space-between;
 
-    svg {
+    & > svg {
       transition: transform var(--sds-anim-transition-default);
       transform: rotate(var(--SidebarLink-rotate));
     }
 
-    // Highlight if nested link is selected
-    &:has(
-        ~ .SidebarLink__nestedItemsWrapper
-          > .SidebarLink__nestedItems
-          > [data-is-active="true"]
-      ) {
+    // Highlight nested link’s parent(s)
+    &[data-is-active-parent="true"] {
       --SidebarLink-color: var(--sds-clr-gray-12);
-      font-weight: var(--sds-fw-semi-bold);
     }
 
     // Rotate chevron when expanded
@@ -419,13 +639,23 @@
 
   &--nested {
     &:has(> [data-is-expanded="true"]) {
-      gap: pxToRem(12px);
+      gap: pxToRem(4px);
     }
+  }
+
+  &--saved {
+    border-bottom: 1px solid var(--sds-clr-gray-06);
+    padding-bottom: pxToRem(8px);
+    margin-bottom: pxToRem(4px);
   }
 
   &__nestedItems {
     overflow: hidden;
-    gap: pxToRem(12px);
+    gap: pxToRem(4px);
+
+    & > .SidebarLink--nested {
+      margin-left: pxToRem(12px);
+    }
   }
 
   &__nestedItemsWrapper {
@@ -511,6 +741,11 @@
     background-color: var(--sds-clr-gray-03);
     border-radius: pxToRem(8px);
 
+    &--border-only {
+      background-color: transparent;
+      border: 1px solid var(--sds-clr-gray-06);
+    }
+
     &--error {
       border: 1px solid var(--sds-clr-red-06);
     }
@@ -553,19 +788,94 @@
   }
 }
 
-.IntroFooter {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: pxToRem(12px);
-  font-size: pxToRem(14px);
-  line-height: pxToRem(20px);
-  flex-wrap: wrap;
-}
-
 // Endpoints
 .Endpoints {
+  &__introPage {
+    padding-top: pxToRem(56px);
+    padding-bottom: pxToRem(56px);
+
+    @media screen and (max-width: 1040px) {
+      padding-top: pxToRem(28px);
+      padding-bottom: pxToRem(28px);
+    }
+  }
+
+  &__introCard {
+    display: flex;
+    flex-direction: column;
+    gap: pxToRem(16px);
+    text-decoration: none;
+    color: var(--sds-clr-gray-11);
+
+    border: 1px solid var(--sds-clr-gray-06);
+    border-radius: pxToRem(8px);
+    padding: pxToRem(24px);
+    background-color: var(--sds-clr-gray-01);
+    transition: border-color var(--sds-anim-transition-default);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--sds-clr-lilac-09);
+
+        .Endpoints__introCard__header {
+          svg {
+            stroke: var(--sds-clr-lilac-09);
+          }
+        }
+      }
+    }
+
+    &__header {
+      font-size: pxToRem(16px);
+      line-height: pxToRem(24px);
+      font-weight: var(--sds-fw-medium);
+      color: var(--sds-clr-gray-12);
+
+      svg {
+        display: block;
+        width: pxToRem(22px);
+        height: pxToRem(22px);
+        stroke: var(--sds-clr-gray-09);
+        transition: stroke var(--sds-anim-transition-default);
+      }
+    }
+
+    &__title {
+      svg {
+        stroke: var(--sds-clr-lilac-09);
+      }
+    }
+
+    &--warning {
+      color: var(--sds-clr-amber-11);
+      font-weight: var(--sds-fw-medium);
+    }
+  }
+
+  &__rpcIntroCards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: pxToRem(16px);
+  }
+
+  &__imageBox {
+    display: block;
+    aspect-ratio: 1920/584;
+    background-color: var(--sds-clr-gray-02);
+    border-radius: pxToRem(8px);
+    overflow: hidden;
+    border: 1px solid var(--sds-clr-gray-06);
+
+    @media screen and (max-width: 600px) {
+      aspect-ratio: 796/584;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+    }
+  }
+
   &__urlBar {
     display: flex;
     align-items: center;
@@ -618,6 +928,17 @@
     .Textarea textarea {
       word-break: break-all;
     }
+  }
+}
+
+.XdrLedgerKeyPicker {
+  .Button {
+    width: fit-content;
+  }
+
+  // Make checked item darker
+  .RadioPicker__item[data-disabled="true"] input[type="radio"]:checked + label {
+    --RadioPicker-color-background: var(--sds-clr-gray-06);
   }
 }
 
@@ -720,15 +1041,31 @@
 
   // Floater
   &__floater {
-    z-index: 2;
+    --Floater-background-color: var(--sds-clr-gray-01);
+
+    // Must sit above the sticky TransactionFlowFooter (z-index: 4), otherwise
+    // the footer overlaps and intercepts clicks on the dropdown options when
+    // the submit button sits near the bottom of the viewport. !important is
+    // required to beat the SDS base
+    z-index: 5 !important;
     top: calc(100% + 0.5rem);
-    right: 0;
     left: auto !important;
     bottom: auto;
     display: none;
     opacity: 0;
     width: pxToRem(320px);
     transform: none !important;
+    border: 1px solid var(--sds-clr-gray-06) !important;
+
+    // Opens upward instead. Used in the single-page transaction flow, where
+    // the sticky TransactionFlowFooter sits directly below the submit card
+    // and paints over a downward-opening floater.
+    // `!important` because SDS's own `.Floater__content` sets `top` and its
+    // stylesheet is loaded after this one
+    &--up {
+      top: auto !important;
+      bottom: calc(100% + 0.5rem);
+    }
 
     &[data-is-active="true"] {
       display: block;
@@ -877,7 +1214,7 @@
     gap: pxToRem(16px);
 
     @media screen and (min-width: 640px) {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
 
       .half-width {
         grid-template-columns: 1fr 1fr;
@@ -930,22 +1267,39 @@
     .Select__container {
       border: 0;
     }
+
     input {
       flex-shrink: 1;
     }
   }
+
   .Input__buttons {
     .Input__container {
       padding-right: 0;
     }
+
     .hardware-button {
       flex-grow: 1;
       border-left: 1px solid var(--Input-color-border);
     }
+
     .hardware-sign-button {
       .Button {
         margin-top: pxToRem(25px);
       }
+    }
+  }
+}
+
+// Smart Contract List
+.ContractLink {
+  &--withIcon {
+    gap: pxToRem(4px) !important;
+
+    svg {
+      stroke: var(--sds-clr-gray-09);
+      width: pxToRem(12px);
+      height: pxToRem(12px);
     }
   }
 }
@@ -958,5 +1312,282 @@
   .Label__infoButton {
     width: pxToRem(16px);
     height: pxToRem(16px);
+  }
+}
+
+// Contract Explorer and Transaction Dashboard
+.ContractExplorer {
+  &__form {
+    .Button {
+      width: fit-content;
+    }
+  }
+}
+
+.ContractInfoWrapper {
+  &[data-no-data="true"] {
+    display: grid;
+    grid-template-columns: fit-content(pxToRem(130px)) 1fr;
+
+    @media screen and (max-width: 500px) {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: pxToRem(12px);
+    }
+  }
+}
+
+.ContractInfo {
+  @media screen and (max-width: 500px) {
+    &.Box--xs:not([data-no-data="true"]) {
+      gap: pxToRem(12px);
+    }
+  }
+
+  &__badgeButton {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+
+    .Badge--success,
+    .Badge--error {
+      transition: background-color var(--sds-anim-transition-default);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        .Badge--success {
+          --Badge-color-background: var(--sds-clr-green-04);
+        }
+
+        .Badge--error {
+          --Badge-color-background: var(--sds-clr-red-04);
+        }
+      }
+    }
+
+    &--disabled {
+      cursor: default;
+
+      .Badge--success,
+      .Badge--error {
+        pointer-events: none;
+      }
+
+      @media (hover: hover) {
+        &:hover {
+          .Badge--success {
+            --Badge-color-background: var(--sds-clr-green-02);
+          }
+
+          .Badge--error {
+            --Badge-color-background: var(--sds-clr-red-02);
+          }
+        }
+      }
+    }
+  }
+
+  &__tabs {
+    .NoInfoLoadedView {
+      min-height: pxToRem(320px);
+    }
+
+    .Floater {
+      .Link--primary {
+        --Link-color-default: var(--sds-clr-lilac-08);
+      }
+    }
+  }
+}
+
+.InfoFieldItem {
+  font-size: pxToRem(12px);
+  line-height: pxToRem(18px);
+
+  &__label {
+    flex-shrink: 0;
+    width: pxToRem(128px);
+  }
+
+  &__value {
+    word-break: break-all;
+  }
+
+  @media screen and (max-width: 500px) {
+    flex-wrap: wrap;
+
+    &__label {
+      width: 100%;
+    }
+  }
+}
+
+.TransactionInfo {
+  &__badges {
+    .Badge--primary {
+      --Badge-color-text: var(--sds-clr-teal-11);
+      --Badge-color-icon: var(--sds-clr-teal-09);
+      --Badge-color-background: var(--sds-clr-teal-02);
+      --Badge-color-border: var(--sds-clr-teal-06);
+      --Badge-color-dot: var(--sds-clr-teal-09);
+    }
+  }
+}
+
+.InvokeContractForm {
+  &__label {
+    display: flex;
+    align-items: center;
+    gap: pxToRem(4px);
+  }
+}
+
+.FieldNote {
+  &--error {
+    word-break: break-word;
+  }
+}
+
+.SourceAccountPicker,
+.FetchContractMethodPicker,
+.SignerSelectorWrapper,
+.AddressSelectorWrapper {
+  position: relative;
+}
+
+.MultiPicker {
+  position: relative;
+  margin-top: var(--top-offset);
+
+  &__delete {
+    margin-left: calc(var(--Input-padding-horizontal));
+  }
+
+  &__input {
+    position: relative;
+
+    .AddressSelector__dropdown {
+      top: calc(var(--sds-gap-xxl) + var(--sds-gap-sm));
+    }
+  }
+}
+
+// Contract Explorer: Build Info
+.BuildInfoInstructions {
+  &__details {
+    padding-left: pxToRem(24px);
+    font-size: pxToRem(14px);
+    line-height: pxToRem(20px);
+    color: var(--sds-clr-gray-11);
+
+    ul {
+      padding: 0;
+      margin: 0;
+
+      li {
+        list-style-type: disc;
+
+        &::before {
+          display: none;
+        }
+      }
+    }
+
+    li,
+    pre {
+      font-size: pxToRem(14px);
+      line-height: pxToRem(20px);
+    }
+
+    pre {
+      line-height: pxToRem(24px);
+      letter-spacing: -0.28px;
+      padding: 0;
+      margin: 0;
+    }
+  }
+}
+
+// Hide default Stella AI button
+#stella-embed > button {
+  display: none !important;
+}
+
+// =============================================================================
+// Signatures
+// =============================================================================
+.Signatures {
+  color: var(--sds-clr-gray-11);
+
+  &__note {
+    color: var(--sds-clr-gray-09);
+  }
+
+  &__cell {
+    &[data-is-header="true"] {
+      text-align: left;
+      font-size: pxToRem(12px);
+      line-height: pxToRem(18px);
+      color: var(--sds-clr-gray-11);
+    }
+
+    &[data-is-signature="true"] {
+      white-space: normal;
+      word-break: break-all;
+      overflow-wrap: break-word;
+      font-family: var(--sds-ff-monospace), monospace;
+    }
+  }
+
+  &__gridTableContainer {
+    width: 100%;
+    overflow-y: auto;
+
+    border: 1px solid var(--sds-clr-gray-06);
+    border-radius: pxToRem(8px);
+    background-color: var(--sds-clr-base-00);
+
+    table {
+      tr {
+        display: grid;
+        grid-template-columns:
+          minmax(pxToRem(160px), 1fr)
+          minmax(pxToRem(160px), 1fr)
+          minmax(pxToRem(160px), 1fr);
+
+        &[data-is-highlighted="true"] {
+          background-color: var(--sds-clr-gray-03);
+        }
+      }
+
+      td,
+      th {
+        display: flex;
+        flex-direction: column;
+        padding: pxToRem(8px) pxToRem(12px);
+        justify-content: center;
+
+        &:not(:last-child) {
+          border-right: 1px solid var(--sds-clr-gray-06);
+        }
+
+        .Badge {
+          --Badge-padding-vertical: 0;
+          --Badge-padding-horizontal: #{pxToRem(6px)};
+
+          font-family: var(--sds-ff-monospace), monospace;
+          letter-spacing: pxToRem(-0.24px);
+        }
+      }
+
+      tbody {
+        tr {
+          border-top: 1px solid var(--sds-clr-gray-06);
+        }
+      }
+    }
   }
 }

@@ -9,6 +9,7 @@ import {
 
 import { XDR_TYPE_TRANSACTION_ENVELOPE } from "@/constants/settings";
 import { sanitizeObject } from "@/helpers/sanitizeObject";
+import { FloatNotificationItem } from "@/components/FloatNotification";
 import {
   AnyObject,
   EmptyObj,
@@ -17,16 +18,24 @@ import {
   TxnOperation,
   OpBuildingError,
   ThemeColorType,
+  XdrFormatType,
+  ContractListTabId,
 } from "@/types/types";
 
 export type FeeBumpParams = {
   source_account: string;
   fee: string;
   xdr: string;
+  signedTx: string;
 };
 
 type FeeBumpParamsObj = {
   [K in keyof FeeBumpParams]?: FeeBumpParams[K];
+};
+
+export type WalletKit = {
+  publicKey?: string;
+  walletType?: string;
 };
 
 export type TransactionBuildParams = {
@@ -42,14 +51,9 @@ export type TransactionBuildParams = {
   memo:
     | string
     | {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         [T in Exclude<MemoType, "none">]?: string;
       }
     | EmptyObj;
-};
-
-type TransactionBuildParamsObj = {
-  [K in keyof TransactionBuildParams]?: TransactionBuildParams[K];
 };
 
 export type SignTxActiveView = "import" | "overview";
@@ -57,35 +61,51 @@ export type SignTxActiveView = "import" | "overview";
 export interface Store {
   // Shared
   network: Network | EmptyObj;
-  previousNetwork: Network | EmptyObj;
   // Theme Color
   theme: ThemeColorType | null;
   // isDynamicNetworkSelect flag to indicate network update outside of the dropdown
   isDynamicNetworkSelect: boolean;
   selectNetwork: (network: Network) => void;
+  walletKit: WalletKit | undefined;
   // updateIsDynamicNetworkSelect:
   //   set to true when updating outside of the network dropdown;
   //   set to false when changing network from the dropdown, no need to clear it
   //     in other places because it will stay for the session (not saved in URL)
   updateIsDynamicNetworkSelect: (isDynamic: boolean) => void;
+  updateWalletKit: (value?: WalletKit) => void;
   setTheme: (theme: ThemeColorType) => void;
   resetStoredData: () => void;
+  isMainNavHidden: boolean;
+  toggleIsMainNavHidden: (isHidden: boolean) => void;
+
+  // Saved Smart Contracts view
+  savedContractId: string;
+  setSavedContractId: (contractId: string) => void;
+  clearSavedContractId: () => void;
+
+  // Float notifications
+  floatNotifications: FloatNotificationItem[];
+  addFloatNotification: (notification: FloatNotificationItem) => void;
+  removeFloatNotification: (id: string) => void;
 
   // Account
   account: {
     publicKey: string | undefined;
     secretKey: string | undefined;
-    walletKitPubKey: string | undefined;
+    recoveryPhrase: string | undefined;
     generatedMuxedAccountInput: Partial<MuxedAccount> | EmptyObj;
     parsedMuxedAccountInput: string | undefined;
     generatedMuxedAccount: MuxedAccount | EmptyObj;
     parsedMuxedAccount: MuxedAccount | EmptyObj;
-    updateKeypair: (publicKey: string, secretKey?: string) => void;
+    updateKeypair: (
+      publicKey: string,
+      secretKey?: string,
+      recoveryPhrase?: string,
+    ) => void;
     updateGeneratedMuxedAccountInput: (value: Partial<MuxedAccount>) => void;
     updateParsedMuxedAccountInput: (value: string) => void;
     updateGeneratedMuxedAccount: (value: MuxedAccount) => void;
     updateParsedMuxedAccount: (value: MuxedAccount) => void;
-    updateWalletKitPubKey: (value?: string) => void;
     reset: () => void;
   };
 
@@ -109,13 +129,22 @@ export interface Store {
   // Transaction
   transaction: {
     build: {
+      // classic
+      classic: {
+        operations: TxnOperation[];
+        xdr: string;
+      };
+      // soroban
+      soroban: {
+        operation: TxnOperation;
+        xdr: string;
+      };
+      // used for both classic and soroban
       params: TransactionBuildParams;
-      operations: TxnOperation[];
       error: {
         params: string[];
         operations: OpBuildingError[];
       };
-      xdr: string;
       isValid: {
         params: boolean;
         operations: boolean;
@@ -133,26 +162,6 @@ export interface Store {
       triggerOnLaunch?: boolean;
     };
     feeBump: FeeBumpParams;
-    // [Transaction] Build Transaction actions
-    updateBuildParams: (params: TransactionBuildParamsObj) => void;
-    updateBuildOperations: (operations: TxnOperation[]) => void;
-    updateBuildXdr: (xdr: string) => void;
-    updateBuildSingleOperation: (
-      index: number,
-      operation: TxnOperation,
-    ) => void;
-    updateBuildIsValid: ({
-      params,
-      operations,
-    }: {
-      params?: boolean;
-      operations?: boolean;
-    }) => void;
-    setBuildParams: (params: TransactionBuildParamsObj) => void;
-    setBuildParamsError: (error: string[]) => void;
-    setBuildOperationsError: (error: OpBuildingError[]) => void;
-    resetBuildParams: () => void;
-    resetBuild: () => void;
     // [Transaction] Sign Transaction actions
     updateSignActiveView: (viewId: SignTxActiveView) => void;
     updateSignImportTx: (tx: FeeBumpTransaction | Transaction) => void;
@@ -161,9 +170,8 @@ export interface Store {
     updateBipPath: (bipPath: string) => void;
     resetSign: () => void;
     updateFeeBumpParams: (params: FeeBumpParamsObj) => void;
-    resetBaseFee: () => void;
+    resetFeeBump: () => void;
     // [Transaction] Simulate Transaction actions
-    updateSimulateInstructionLeeway: (instrLeeway?: string) => void;
     updateSimulateTriggerOnLaunch: (trigger: boolean) => void;
   };
 
@@ -172,11 +180,33 @@ export interface Store {
     blob: string;
     jsonString: string;
     type: string;
+    format: string;
     updateXdrBlob: (blob: string) => void;
     updateJsonString: (jsonString: string) => void;
     updateXdrType: (type: string) => void;
+    updateXdrFormat: (format: XdrFormatType) => void;
     resetXdr: () => void;
     resetJsonString: () => void;
+  };
+
+  // Smart Contracts
+  smartContracts: {
+    explorer: {
+      contractId: string;
+    };
+    contractList: {
+      activeTab: string;
+    };
+    updateExplorerContractId: (contractId: string) => void;
+    resetExplorerContractId: () => void;
+    updateContractListActiveTab: (tabId: ContractListTabId) => void;
+  };
+
+  // Transaction Dashboard
+  txDashboard: {
+    transactionHash: string;
+    updateTransactionHash: (txHash: string) => void;
+    resetTransactionHash: () => void;
   };
 }
 
@@ -184,9 +214,25 @@ interface CreateStoreOptions {
   url?: string;
 }
 
+// The default custom network will be used when creating a new store for the
+// lab that runs on quickstart. This can be enabled by passing
+// `NEXT_PUBLIC_DEFAULT_NETWORK=custom` as an env var.
+const defaultCustomNetwork = {
+  id: "custom",
+  label: "Custom",
+  horizonUrl: "http://localhost:8000",
+  rpcUrl: "http://localhost:8000/rpc",
+  passphrase: "Standalone Network ; February 2017",
+};
+
+const initNetwork =
+  process.env.NEXT_PUBLIC_DEFAULT_NETWORK === "custom"
+    ? defaultCustomNetwork
+    : {};
+
 // Initial states
 const initEndpointState = {
-  network: {},
+  network: initNetwork,
   currentEndpoint: undefined,
   params: {},
   saved: {
@@ -207,15 +253,27 @@ const initTransactionParamsState = {
   memo: {},
 };
 
+const initTransactionOperationState = {
+  operation_type: "",
+  params: {},
+  source_account: "",
+};
+
 const initTransactionState = {
   build: {
+    classic: {
+      operations: [],
+      xdr: "",
+    },
+    soroban: {
+      operation: initTransactionOperationState,
+      xdr: "",
+    },
     params: initTransactionParamsState,
-    operations: [],
     error: {
       params: [],
       operations: [],
     },
-    xdr: "",
     isValid: {
       params: false,
       operations: false,
@@ -236,13 +294,14 @@ const initTransactionState = {
     source_account: "",
     fee: "",
     xdr: "",
+    signedTx: "",
   },
 };
 
 const initAccountState = {
   publicKey: undefined,
   secretKey: undefined,
-  walletKitPubKey: undefined,
+  recoveryPhrase: undefined,
   generatedMuxedAccountInput: {},
   parsedMuxedAccountInput: undefined,
   generatedMuxedAccount: {},
@@ -253,6 +312,20 @@ const initXdrState = {
   blob: "",
   jsonString: "",
   type: XDR_TYPE_TRANSACTION_ENVELOPE,
+  format: "base64",
+};
+
+const initSmartContractsState = {
+  explorer: {
+    contractId: "",
+  },
+  contractList: {
+    activeTab: "defi",
+  },
+};
+
+const initTxDashboardState = {
+  transactionHash: "",
 };
 
 // Store
@@ -262,14 +335,28 @@ export const createStore = (options: CreateStoreOptions) =>
     querystring(
       immer((set) => ({
         // Shared
-        network: {},
-        previousNetwork: {},
+        network: initNetwork,
         theme: null,
         isDynamicNetworkSelect: false,
+        walletKit: {
+          publicKey: undefined,
+          walletType: undefined,
+        },
         selectNetwork: (network: Network) =>
           set((state) => {
-            state.previousNetwork = state.network;
+            const isNetworkChange =
+              state.network.id && state.network.id !== network.id;
             state.network = network;
+            if (isNetworkChange) {
+              state.transaction = {
+                ...state.transaction,
+                ...initTransactionState,
+              };
+              state.xdr = {
+                ...state.xdr,
+                ...initXdrState,
+              };
+            }
           }),
         updateIsDynamicNetworkSelect: (isDynamic: boolean) =>
           set((state) => {
@@ -295,6 +382,52 @@ export const createStore = (options: CreateStoreOptions) =>
               ...state.xdr,
               ...initXdrState,
             };
+          }),
+        updateWalletKit: (value?: WalletKit) =>
+          set((state) => {
+            state.walletKit = {
+              ...state.walletKit,
+              ...value,
+            };
+          }),
+        isMainNavHidden: false,
+        toggleIsMainNavHidden: (isHidden) =>
+          set((state) => {
+            state.isMainNavHidden = isHidden;
+          }),
+        // Saved Smart Contracts view
+        savedContractId: "",
+        setSavedContractId: (contractId: string) =>
+          set((state) => {
+            state.savedContractId = contractId;
+          }),
+        clearSavedContractId: () =>
+          set((state) => {
+            state.savedContractId = "";
+          }),
+        // Float notifications
+        floatNotifications: [],
+        addFloatNotification: (notification: FloatNotificationItem) =>
+          set((state) => {
+            const notifIdExists = state.floatNotifications.find(
+              (n) => n.id === notification.id,
+            );
+
+            // Don’t add duplicate notifications
+            if (!notifIdExists) {
+              state.floatNotifications = [
+                ...state.floatNotifications,
+                notification,
+              ];
+            }
+          }),
+        removeFloatNotification: (id: string) =>
+          set((state) => {
+            state.floatNotifications = [
+              ...state.floatNotifications.filter(
+                (notification) => notification.id !== id,
+              ),
+            ];
           }),
         // Account
         account: {
@@ -324,14 +457,15 @@ export const createStore = (options: CreateStoreOptions) =>
                 ...value,
               };
             }),
-          updateKeypair: (publicKey: string, secretKey?: string) =>
+          updateKeypair: (
+            publicKey: string,
+            secretKey?: string,
+            recoveryPhrase?: string,
+          ) =>
             set((state) => {
               state.account.publicKey = publicKey;
               state.account.secretKey = secretKey || "";
-            }),
-          updateWalletKitPubKey: (value?: string) =>
-            set((state) => {
-              state.account.walletKitPubKey = value;
+              state.account.recoveryPhrase = recoveryPhrase || "";
             }),
           reset: () =>
             set((state) => {
@@ -379,63 +513,7 @@ export const createStore = (options: CreateStoreOptions) =>
         // Transaction
         transaction: {
           ...initTransactionState,
-          updateBuildParams: (params: TransactionBuildParamsObj) =>
-            set((state) => {
-              state.transaction.build.params = {
-                ...state.transaction.build.params,
-                ...params,
-              };
-            }),
-          updateBuildOperations: (operations) =>
-            set((state) => {
-              state.transaction.build.operations = operations;
-            }),
-          updateBuildXdr: (xdr) =>
-            set((state) => {
-              state.transaction.build.xdr = xdr;
-            }),
-          updateBuildSingleOperation: (index, operation) =>
-            set((state) => {
-              state.transaction.build.operations[index] = operation;
-            }),
-          updateBuildIsValid: ({
-            params,
-            operations,
-          }: {
-            params?: boolean;
-            operations?: boolean;
-          }) =>
-            set((state) => {
-              if (params !== undefined) {
-                state.transaction.build.isValid.params = params;
-              }
-              if (operations !== undefined) {
-                state.transaction.build.isValid.operations = operations;
-              }
-            }),
-          setBuildParams: (params: TransactionBuildParamsObj) =>
-            set((state) => {
-              state.transaction.build.params = {
-                ...initTransactionParamsState,
-                ...params,
-              };
-            }),
-          setBuildParamsError: (error: string[]) =>
-            set((state) => {
-              state.transaction.build.error.params = error;
-            }),
-          setBuildOperationsError: (error: OpBuildingError[]) =>
-            set((state) => {
-              state.transaction.build.error.operations = error;
-            }),
-          resetBuildParams: () =>
-            set((state) => {
-              state.transaction.build.params = initTransactionParamsState;
-            }),
-          resetBuild: () =>
-            set((state) => {
-              state.transaction.build = initTransactionState.build;
-            }),
+          // Sign
           updateSignActiveView: (viewId: SignTxActiveView) =>
             set((state) => {
               state.transaction.sign.activeView = viewId;
@@ -460,10 +538,6 @@ export const createStore = (options: CreateStoreOptions) =>
             set((state) => {
               state.transaction.sign = initTransactionState.sign;
             }),
-          updateSimulateInstructionLeeway: (instrLeeway?: string) =>
-            set((state) => {
-              state.transaction.simulate.instructionLeeway = instrLeeway;
-            }),
           updateSimulateTriggerOnLaunch: (trigger: boolean) =>
             set((state) => {
               state.transaction.simulate.triggerOnLaunch = trigger;
@@ -475,11 +549,12 @@ export const createStore = (options: CreateStoreOptions) =>
                 ...params,
               };
             }),
-          resetBaseFee: () =>
+          resetFeeBump: () =>
             set((state) => {
               state.transaction.feeBump = initTransactionState.feeBump;
             }),
         },
+        // XDR
         xdr: {
           ...initXdrState,
           updateXdrBlob: (blob: string) =>
@@ -494,15 +569,49 @@ export const createStore = (options: CreateStoreOptions) =>
             set((state) => {
               state.xdr.type = type;
             }),
+          updateXdrFormat: (format: string) =>
+            set((state) => {
+              state.xdr.format = format;
+            }),
           resetXdr: () =>
             set((state) => {
               state.xdr.blob = initXdrState.blob;
               state.xdr.type = initXdrState.type;
+              state.xdr.format = initXdrState.format;
             }),
           resetJsonString: () =>
             set((state) => {
               state.xdr.jsonString = initXdrState.jsonString;
               state.xdr.type = initXdrState.type;
+              state.xdr.format = initXdrState.format;
+            }),
+        },
+        // Smart Contracts
+        smartContracts: {
+          ...initSmartContractsState,
+          updateExplorerContractId: (contractId) =>
+            set((state) => {
+              state.smartContracts.explorer.contractId = contractId;
+            }),
+          resetExplorerContractId: () =>
+            set((state) => {
+              state.smartContracts.explorer.contractId = "";
+            }),
+          updateContractListActiveTab: (tabId) =>
+            set((state) => {
+              state.smartContracts.contractList.activeTab = tabId;
+            }),
+        },
+        // Transaction Dashboard
+        txDashboard: {
+          ...initTxDashboardState,
+          updateTransactionHash: (txHash) =>
+            set((state) => {
+              state.txDashboard.transactionHash = txHash;
+            }),
+          resetTransactionHash: () =>
+            set((state) => {
+              state.txDashboard.transactionHash = "";
             }),
         },
       })),
@@ -529,13 +638,9 @@ export const createStore = (options: CreateStoreOptions) =>
               saved: true,
             },
             transaction: {
-              build: {
-                params: true,
-                operations: true,
-                error: false,
-                isValid: true,
-                xdr: false,
-              },
+              // The build flow keeps its state in sessionStorage
+              // (createTransactionFlowStore), not the URL
+              build: false,
               sign: {
                 activeView: true,
                 importXdr: true,
@@ -548,6 +653,18 @@ export const createStore = (options: CreateStoreOptions) =>
               blob: true,
               jsonString: true,
               type: true,
+            },
+            smartContracts: {
+              explorer: {
+                contractId: true,
+              },
+              contractList: {
+                activeTab: true,
+              },
+            },
+            savedContractId: true,
+            txDashboard: {
+              transactionHash: true,
             },
           };
         },

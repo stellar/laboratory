@@ -39,6 +39,8 @@ type AssetPickerProps = {
   includeNative?: boolean;
   includeLiquidityPoolShares?: boolean;
   includeSingleLiquidityPoolShare?: boolean;
+  disabled?: boolean;
+  hasCopyButton?: boolean;
 };
 
 export const AssetPicker = ({
@@ -54,6 +56,8 @@ export const AssetPicker = ({
   includeNative = true,
   includeLiquidityPoolShares,
   includeSingleLiquidityPoolShare,
+  disabled,
+  hasCopyButton,
 }: AssetPickerProps) => {
   let options: AssetObject[] = [];
 
@@ -162,12 +166,14 @@ export const AssetPicker = ({
         <TextPicker
           key={id}
           id={id}
-          label="Liquidity Pool ID"
-          placeholder="Ex: 67260c4c1807b262ff851b0a3fe141194936bb0215b2f77447f1df11998eabb9"
+          label="Liquidity pool ID"
+          placeholder="Ex: LBTSMDCMDAD3EYX7QUNQUP7BIEMUSNV3AIK3F53UI7Y56EMZR2V3SREB"
           value={poolShareValue.pool_share || ""}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
             onChange({ ...poolShareValue, pool_share: e.target.value });
           }}
+          disabled={disabled}
+          copyButton={hasCopyButton ? { position: "right" } : undefined}
         />
       );
     }
@@ -192,6 +198,8 @@ export const AssetPicker = ({
           },
           error: assetError?.issuer || "",
         }}
+        disabled={disabled}
+        hasCopyButton={hasCopyButton}
       />
     );
   };
@@ -217,6 +225,18 @@ export const AssetPicker = ({
         }}
         options={options}
         fitContent={fitContent}
+        disabledOptions={
+          disabled
+            ? [
+                "native",
+                "credit_alphanum4",
+                "credit_alphanum12",
+                "pool_share",
+                "liquidity_pool_shares",
+                "issued",
+              ]
+            : []
+        }
       />
 
       <ExpandBox
@@ -254,25 +274,37 @@ type AssetPickerFieldsProps = {
     error: string;
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   };
+  disabled?: boolean;
+  hasCopyButton?: boolean;
 };
 
-const AssetPickerFields = ({ id, code, issuer }: AssetPickerFieldsProps) => (
+const AssetPickerFields = ({
+  id,
+  code,
+  issuer,
+  disabled,
+  hasCopyButton,
+}: AssetPickerFieldsProps) => (
   <div className="RadioPicker__inset">
     <Input
       id={`${id}-code`}
       fieldSize="md"
-      label="Asset Code"
+      label="Asset code"
       value={code.value}
       onChange={code.onChange}
       error={code.error}
+      disabled={disabled}
+      copyButton={hasCopyButton ? { position: "right" } : undefined}
     />
     <PubKeyPicker
       id={`${id}-issuer`}
-      label="Issuer Account ID"
+      label="Issuer account ID"
       placeholder="Example: GCEXAMPLE5HWNK4AYSTEQ4UWDKHTCKADVS2AHF3UI2ZMO3DPUSM6Q4UG"
       value={issuer.value}
       onChange={issuer.onChange}
       error={issuer.error}
+      disabled={disabled}
+      copyButton={hasCopyButton ? { position: "right" } : undefined}
     />
   </div>
 );

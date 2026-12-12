@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect } from "react";
 import { toSafeNumberOrThrow } from "lossless-json";
 
@@ -15,14 +17,16 @@ import { AnyObject } from "@/types/types";
 type PrettyJsonTransactionProps = {
   xdr: string;
   json: AnyObject;
+  isCodeWrapped?: boolean;
 };
 
 export const PrettyJsonTransaction = ({
   xdr,
   json,
+  isCodeWrapped,
 }: PrettyJsonTransactionProps) => {
   const { network } = useStore();
-  const { data, isFetching, isLoading, refetch } = useCheckTxSignatures({
+  const { data, error, isFetching, isLoading, refetch } = useCheckTxSignatures({
     xdr,
     networkPassphrase: network.passphrase,
     networkUrl: network.horizonUrl,
@@ -46,7 +50,9 @@ export const PrettyJsonTransaction = ({
 
     // Signature check
     if (data && parentKey === "signatures" && key === "signature") {
-      const match = data.find((s) => s.sig.equals(Buffer.from(item, "hex")));
+      const match = data.find((s) =>
+        Buffer.from(s.sig).equals(Buffer.from(item, "hex")),
+      );
 
       if (match) {
         return PrettyJson.renderStringValue({
@@ -78,6 +84,7 @@ export const PrettyJsonTransaction = ({
 
       try {
         formattedAmount = formatAmount(toSafeNumberOrThrow(parsedAmount));
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
       } catch (e) {
         // It might fail for BigInt
         formattedAmount = formatAmount(parsedAmount as any);
@@ -112,8 +119,20 @@ export const PrettyJsonTransaction = ({
   };
 
   const customKeyRenderer = (item: any, key: string) => {
-    if (key === "signatures" && item?.length > 0) {
-      return <div className="PrettyJson__key__note">· Signatures Checked</div>;
+    if (key === "signatures") {
+      if (error) {
+        return (
+          <div className="PrettyJson--error">
+            <div className="PrettyJson__key__note">{error.toString()}</div>
+          </div>
+        );
+      }
+
+      if (item?.length > 0) {
+        return (
+          <div className="PrettyJson__key__note">· Signatures Checked</div>
+        );
+      }
     }
 
     return null;
@@ -125,6 +144,7 @@ export const PrettyJsonTransaction = ({
       customValueRenderer={customValueRenderer}
       customKeyRenderer={customKeyRenderer}
       isLoading={isLoading || isFetching}
+      isCodeWrapped={isCodeWrapped}
     />
   );
 };

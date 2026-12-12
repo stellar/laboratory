@@ -13,11 +13,12 @@ export const getClaimableBalanceIdFromXdr = ({
     return "";
   }
 
-  const txn = TransactionBuilder.fromXDR(xdr, networkPassphrase);
+  const txn = TransactionBuilder.fromXdr(xdr, networkPassphrase);
   let balanceId = "";
 
   try {
     balanceId = (txn as any).getClaimableBalanceId(opIndex);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
   } catch (e) {
     // Do nothing
   }
