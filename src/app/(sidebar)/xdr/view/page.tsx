@@ -22,6 +22,7 @@ import { XdrPicker } from "@/components/FormElements/XdrPicker";
 import { XdrTypeSelect } from "@/components/XdrTypeSelect";
 import { PrettyJsonTransaction } from "@/components/PrettyJsonTransaction";
 import { TransactionHashReadOnlyField } from "@/components/TransactionHashReadOnlyField";
+import { TransactionSizeIndicator } from "@/components/TransactionSizeIndicator";
 import { LabelHeading } from "@/components/LabelHeading";
 import { CopyJsonPayloadButton } from "@/components/CopyJsonPayloadButton";
 import { PageCard } from "@/components/layout/PageCard";
@@ -291,6 +292,10 @@ export default function ViewXdr() {
             {xdrJsonDecoded?.jsonString && xdrJsonDecoded?.jsonArray ? (
               <Box gap="lg">
                 <>{renderClaimableBalanceIds()}</>
+
+                {xdr.type === XDR_TYPE_TRANSACTION_ENVELOPE ? (
+                  <TransactionSizeIndicator xdr={xdr.blob} />
+                ) : null}
 
                 <div
                   className="PageBody__content PageBody__scrollable"

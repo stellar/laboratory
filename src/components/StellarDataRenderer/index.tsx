@@ -3,9 +3,11 @@ import { StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
 import { parse, stringify } from "lossless-json";
 import { v4 as uuidv4 } from "uuid";
 
+import { MlDsaLabel } from "@/components/MlDsaLabel";
 import { StellarAddressLink } from "@/components/StellarAddressLink";
 
 import { useStore } from "@/store/useStore";
+import { getMlDsaInfoFromSize } from "@/helpers/mlDsa";
 import * as StellarXdr from "@/helpers/StellarXdr";
 
 import { AnyObject } from "@/types/types";
@@ -133,6 +135,30 @@ export const ScValPrettyJson = ({
             {value}
           </Value>
         );
+      case "bytes": {
+        // ML-DSA (CAP-87) keys and signatures are opaque bytes. Their size
+        // identifies the parameter set, even when the XDR doesn't name it.
+        const mlDsaInfo = getMlDsaInfoFromSize(
+          typeof value === "string" ? value.length / 2 : 0,
+        );
+
+        if (!mlDsaInfo) {
+          return isValueOnly ? (
+            value
+          ) : (
+            <Value key={`${type}-${uuidv4()}`} type={type} hasComma={hasComma}>
+              {`${value}`}
+            </Value>
+          );
+        }
+
+        return (
+          <Value key={`${type}-${uuidv4()}`} type={type} hasComma={hasComma}>
+            {`${value}`}
+            <MlDsaLabel info={mlDsaInfo} />
+          </Value>
+        );
+      }
       case "string":
         // Format asset
         if (formatAsset && value?.split(":")?.length === 2) {
@@ -514,11 +540,29 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
     value: val,
     type,
     hasComma = false,
+    key,
   }: {
     value: any;
     type: string;
     hasComma?: boolean;
+    key?: string;
   }) => {
+    // A `bytes` entry holds opaque data. ML-DSA (CAP-87) keys and signatures
+    // are such blobs, and their size identifies the parameter set, even when
+    // the XDR doesn't name the credential type.
+    if (key === "bytes" && typeof val === "string") {
+      const mlDsaInfo = getMlDsaInfoFromSize(val.length / 2);
+
+      if (mlDsaInfo) {
+        return (
+          <Value key={`${type}-${uuidv4()}`} type={type} hasComma={hasComma}>
+            {val}
+            <MlDsaLabel info={mlDsaInfo} />
+          </Value>
+        );
+      }
+    }
+
     switch (type) {
       case "address":
         return (
@@ -581,7 +625,7 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
           {entries.map(([key, val], idx) => (
             <Row key={`obj-${key}-${uuidv4()}`}>
               <Key hasColon={true}>{key}</Key>
-              {renderValue(val, idx !== entries.length - 1)}
+              {renderValue(val, idx !== entries.length - 1, key)}
             </Row>
           ))}
         </Block>
@@ -593,6 +637,7 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
   const renderValue = (
     val: any,
     hasComma: boolean = false,
+    key?: string,
   ): React.ReactNode => {
     const type = getValueType(val);
 
@@ -606,7 +651,7 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
       case "object":
         return renderObject(val, hasComma);
       default:
-        return renderPrimitiveValue({ value: val, type, hasComma });
+        return renderPrimitiveValue({ value: val, type, hasComma, key });
     }
   };
 

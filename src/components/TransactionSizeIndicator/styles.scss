@@ -1,0 +1,19 @@
+@use "../../styles/utils.scss" as *;
+
+.TransactionSizeIndicator {
+  padding: pxToRem(8px) pxToRem(12px);
+  border: 1px solid var(--sds-clr-gray-06);
+  border-radius: pxToRem(4px);
+  background-color: var(--sds-clr-gray-02);
+}
+
+.TransactionSizeIndicator__value {
+  color: var(--sds-clr-gray-11);
+  font-size: pxToRem(12px);
+  line-height: pxToRem(16px);
+}
+
+.TransactionSizeIndicator__value[data-is-warning="true"] {
+  color: var(--sds-clr-amber-11);
+  font-weight: 600;
+}
