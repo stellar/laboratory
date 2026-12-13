@@ -28,6 +28,7 @@ export const AuthEntryItem = ({
   index,
   entryXdr,
   isSigned,
+  isImported,
   showSigningArea,
   autoExpand,
   builtXdr,
@@ -39,6 +40,12 @@ export const AuthEntryItem = ({
   index: number;
   entryXdr: string;
   isSigned: boolean;
+  /**
+   * When true, the entry was already signed before Lab saw it — signed
+   * outside Lab, by another tool, a wallet's `signAuthEntry` or a custom
+   * account signer.
+   */
+  isImported?: boolean;
   showSigningArea: boolean;
   /** When true, automatically expand this entry */
   autoExpand?: boolean;
@@ -143,7 +150,7 @@ export const AuthEntryItem = ({
             {`Entry #${index + 1}`}
           </Text>
           <Badge variant={isSigned ? "success" : "tertiary"} size="sm">
-            {isSigned ? "Signed" : "Unsigned"}
+            {isSigned ? (isImported ? "Signed (imported)" : "Signed") : "Unsigned"}
           </Badge>
         </Box>
         <IconButton

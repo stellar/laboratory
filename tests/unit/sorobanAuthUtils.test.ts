@@ -12,7 +12,10 @@ import {
 } from "@stellar/stellar-sdk";
 import {
   extractAuthEntries,
+  getAuthEntriesFromTransaction,
+  getImportedSignedEntryIndices,
   isAddressAuthEntry,
+  isSignedAuthEntry,
   replaceAuthEntries,
 } from "../../src/helpers/sorobanAuthUtils";
 
@@ -191,5 +194,165 @@ describe("replaceAuthEntries", () => {
     expect(authOf(before).map((entry) => entry.credentials.type)).toEqual([
       "sorobanCredentialsSourceAccount",
     ]);
+  });
+});
+
+describe("isSignedAuthEntry", () => {
+  const keypair = Keypair.random();
+
+  it("returns false for an unsigned address entry", () => {
+    const entry = new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+        new xdr.SorobanAddressCredentials({
+          address: new Address(
+            "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+          ).toScAddress(),
+          nonce: xdr.Int64.fromString("1"),
+          signatureExpirationLedger: 0,
+          signature: xdr.ScVal.scvVoid(),
+        }),
+      ),
+      rootInvocation: buildInvocation(),
+    });
+
+    expect(isAddressAuthEntry(entry)).toBe(true);
+    expect(isSignedAuthEntry(entry)).toBe(false);
+  });
+
+  it("returns true for an address entry signed outside Lab", async () => {
+    const entry = await authorizeInvocation({
+      signer: keypair,
+      validUntilLedgerSeq: 1_000_000,
+      invocation: buildInvocation(),
+      networkPassphrase: NETWORK,
+      authV2: false,
+    });
+
+    expect(isSignedAuthEntry(entry)).toBe(true);
+  });
+
+  it("returns true for a CAP-71 V2 address entry signed outside Lab", async () => {
+    const entry = await authorizeInvocation({
+      signer: keypair,
+      validUntilLedgerSeq: 1_000_000,
+      invocation: buildInvocation(),
+      networkPassphrase: NETWORK,
+      authV2: true,
+    });
+
+    expect(isSignedAuthEntry(entry)).toBe(true);
+  });
+
+  it("returns false for source-account credentials", () => {
+    const entry = new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+      rootInvocation: buildInvocation(),
+    });
+
+    expect(isSignedAuthEntry(entry)).toBe(false);
+  });
+});
+
+describe("getAuthEntriesFromTransaction", () => {
+  const buildTx = (auth: xdr.SorobanAuthorizationEntry[]) =>
+    new TransactionBuilder(new Account(Keypair.random().publicKey(), "0"), {
+      fee: BASE_FEE,
+      networkPassphrase: NETWORK,
+    })
+      .addOperation(
+        Operation.invokeHostFunction({
+          func: xdr.HostFunction.hostFunctionTypeInvokeContract(
+            new xdr.InvokeContractArgs({
+              contractAddress: new Address(
+                "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+              ).toScAddress(),
+              functionName: "transfer",
+              args: [nativeToScVal("1", { type: "i128" })],
+            }),
+          ),
+          auth,
+        }),
+      )
+      .setTimeout(30)
+      .build();
+
+  it("returns the auth entries of the transaction", async () => {
+    const signed = await authorizeInvocation({
+      signer: Keypair.random(),
+      validUntilLedgerSeq: 1_000_000,
+      invocation: buildInvocation(),
+      networkPassphrase: NETWORK,
+      authV2: false,
+    });
+
+    const entries = getAuthEntriesFromTransaction(buildTx([signed]));
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].toXdr("base64")).toBe(signed.toXdr("base64"));
+  });
+
+  it("returns an empty array for a transaction without auth entries", () => {
+    expect(getAuthEntriesFromTransaction(buildTx([]))).toEqual([]);
+  });
+});
+
+describe("getImportedSignedEntryIndices", () => {
+  const buildSignedEntry = async () =>
+    (
+      await authorizeInvocation({
+        signer: Keypair.random(),
+        validUntilLedgerSeq: 1_000_000,
+        invocation: buildInvocation(),
+        networkPassphrase: NETWORK,
+        authV2: false,
+      })
+    ).toXdr("base64");
+
+  it("reports an entry that was signed before Lab saw it", async () => {
+    const entry = await buildSignedEntry();
+
+    expect(
+      getImportedSignedEntryIndices({
+        authEntriesXdr: [entry],
+        signedAuthEntriesXdr: [entry],
+      }),
+    ).toEqual([0]);
+  });
+
+  it("does not report an entry that Lab signed itself", async () => {
+    const entry = await buildSignedEntry();
+    const signedByLab = await buildSignedEntry();
+
+    expect(
+      getImportedSignedEntryIndices({
+        authEntriesXdr: [entry],
+        signedAuthEntriesXdr: [signedByLab],
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not report an unsigned entry", () => {
+    const unsigned = new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+      rootInvocation: buildInvocation(),
+    }).toXdr("base64");
+
+    expect(
+      getImportedSignedEntryIndices({
+        authEntriesXdr: [unsigned],
+        signedAuthEntriesXdr: [unsigned],
+      }),
+    ).toEqual([]);
+  });
+
+  it("ignores entries that are not signed at all", async () => {
+    const entry = await buildSignedEntry();
+
+    expect(
+      getImportedSignedEntryIndices({
+        authEntriesXdr: [entry],
+        signedAuthEntriesXdr: [],
+      }),
+    ).toEqual([]);
   });
 });

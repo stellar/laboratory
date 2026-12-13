@@ -38,6 +38,7 @@ import { checkIsReadOnly } from "@/helpers/sorobanUtils";
 import {
   extractAuthEntries,
   isAddressAuthEntry,
+  isSignedAuthEntry,
   replaceAuthEntries,
 } from "@/helpers/sorobanAuthUtils";
 
@@ -91,6 +92,11 @@ type SimulateStepContentProps = {
   /** True when the underlying op is invoke_contract_function — only that
    *  variant uses the auth-mode picker. */
   isInvokeContract: boolean;
+  /**
+   * True when the transaction carries its own authorization entries, which
+   * forces enforce mode — record mode fails with an auth footprint.
+   */
+  isAuthModeLocked?: boolean;
   steps: TransactionStepName[];
   highestCompletedStep: TransactionStepName | null;
   simulate: SimulateStepSimulateState;
@@ -122,6 +128,7 @@ type SimulateStepContentProps = {
 export const SimulateStepContent = ({
   xdrToSimulate,
   isInvokeContract,
+  isAuthModeLocked,
   steps,
   highestCompletedStep,
   simulate,
@@ -282,6 +289,11 @@ export const SimulateStepContent = ({
           // Source account credential entries are authorized by the
           // transaction envelope signature — pre-populate them as
           // already signed so only address entries require user action.
+          //
+          // An address entry that already carries a signature was signed
+          // outside Lab (another tool, a wallet's `signAuthEntry`, or a custom
+          // account signer such as ML-DSA, a passkey or a smart account).
+          // It is signed too, and must not be offered for signing again.
           const preSignedEntries: string[] = [];
 
           for (let i = 0; i < entries.length; i++) {
@@ -289,7 +301,7 @@ export const SimulateStepContent = ({
               entries[i],
               "base64",
             );
-            if (!isAddressAuthEntry(entry)) {
+            if (!isAddressAuthEntry(entry) || isSignedAuthEntry(entry)) {
               preSignedEntries[i] = entries[i];
             }
           }
@@ -417,19 +429,28 @@ export const SimulateStepContent = ({
             <AuthModePicker
               id="simulate-auth-mode"
               value={simulate.authMode}
+              disabled={isAuthModeLocked}
               onChange={(mode) => {
                 resetSimulateTx();
                 actions.setAuthMode(mode as AuthModeType);
               }}
               note={
-                <>
-                  “Record” is recommended for simulation. “Record” discovers
-                  which authorization entries are required.
-                  <SdsLink href="https://developers.stellar.org/docs/learn/fundamentals/contract-development/contract-interactions/transaction-simulation#authorization">
-                    Learn more
-                  </SdsLink>
-                  .
-                </>
+                isAuthModeLocked ? (
+                  <>
+                    This transaction already carries authorization entries, so
+                    it has to be simulated in “Enforce” mode. “Record” mode
+                    fails with an auth footprint.
+                  </>
+                ) : (
+                  <>
+                    “Record” is recommended for simulation. “Record” discovers
+                    which authorization entries are required.
+                    <SdsLink href="https://developers.stellar.org/docs/learn/fundamentals/contract-development/contract-interactions/transaction-simulation#authorization">
+                      Learn more
+                    </SdsLink>
+                    .
+                  </>
+                )
               }
             />
           ) : null}

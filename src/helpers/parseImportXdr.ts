@@ -5,6 +5,11 @@ import {
 } from "@stellar/stellar-sdk";
 
 import { hasSorobanData, isSorobanOperationType } from "@/helpers/sorobanUtils";
+import {
+  getAuthEntriesFromTransaction,
+  isAddressAuthEntry,
+  isSignedAuthEntry,
+} from "@/helpers/sorobanAuthUtils";
 import { validate } from "@/validate";
 
 /** Parse-derived state for an imported transaction envelope. */
@@ -13,6 +18,13 @@ export type ParsedImportXdr = {
   hasSignatures: boolean;
   isSimulated: boolean;
   isFeeBump: boolean;
+  // True when the envelope carries Soroban auth entries. They can be signed
+  // already, which makes the transaction simulatable in enforce mode only.
+  hasAuthEntries: boolean;
+  // True when at least one address auth entry carries no signature. The
+  // envelope signature only covers the source account, so such a transaction
+  // can't be submitted as-is.
+  hasUnsignedAuthEntries: boolean;
   parseError: string | null;
 };
 
@@ -21,6 +33,8 @@ const EMPTY_RESULT: ParsedImportXdr = {
   hasSignatures: false,
   isSimulated: false,
   isFeeBump: false,
+  hasAuthEntries: false,
+  hasUnsignedAuthEntries: false,
   parseError: null,
 };
 
@@ -69,11 +83,19 @@ export const parseImportXdr = (
 
     const isSoroban = isSorobanOperationType(operations?.[0]?.type ?? "");
 
+    const authEntries = getAuthEntriesFromTransaction(tx);
+
     return {
       parsedTxType: isSoroban ? "soroban" : "classic",
       hasSignatures: tx.signatures.length > 0,
       isSimulated: isSoroban && hasSorobanData(tx),
       isFeeBump: isFeeBumpTransaction(tx),
+      hasAuthEntries: authEntries.length > 0,
+      // Source-account credentials are authorized by the envelope signature,
+      // so only address entries need a signature of their own.
+      hasUnsignedAuthEntries: authEntries.some(
+        (entry) => isAddressAuthEntry(entry) && !isSignedAuthEntry(entry),
+      ),
       parseError: null,
     };
   } catch (e) {
