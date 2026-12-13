@@ -12,6 +12,7 @@ import { isEmptyObject } from "@/helpers/isEmptyObject";
 import { xdrUtils } from "@/helpers/xdr/utils";
 import { optionsFlagDetails } from "@/helpers/optionsFlagDetails";
 import { formatAssetValue } from "@/helpers/formatAssetValue";
+import { parseSignerHash } from "@/helpers/parseSignerHash";
 import { useIsXdrInit } from "@/hooks/useIsXdrInit";
 
 import { useStore } from "@/store/useStore";
@@ -220,10 +221,14 @@ export const ClassicTransactionXdr = () => {
             key = val.key || "";
             break;
           case "sha256Hash":
-            key = StrKey.encodeSha256Hash(Buffer.from(val.key || "", "hex"));
+            key = StrKey.encodeSha256Hash(
+              parseSignerHash("sha256Hash", val.key || "") ?? Buffer.alloc(0),
+            );
             break;
           case "preAuthTx":
-            key = StrKey.encodePreAuthTx(Buffer.from(val.key || "", "hex"));
+            key = StrKey.encodePreAuthTx(
+              parseSignerHash("preAuthTx", val.key || "") ?? Buffer.alloc(0),
+            );
             break;
           default:
           // do nothing

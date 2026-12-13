@@ -3,6 +3,7 @@ import { Box } from "@/components/layout/Box";
 import { PositiveIntPicker } from "@/components/FormElements/PositiveIntPicker";
 import { PubKeyPicker } from "@/components/FormElements/PubKeyPicker";
 import { TextPicker } from "@/components/FormElements/TextPicker";
+import { getSignerHashFormatHint } from "@/helpers/parseSignerHash";
 import { OptionSigner } from "@/types/types";
 import { LabelHeading } from "../LabelHeading";
 
@@ -55,7 +56,7 @@ export const SignerPicker = ({
             id={keyId}
             fieldSize="md"
             label="Key"
-            placeholder="Accepts a 32-byte hash in hexadecimal format (64 characters)."
+            placeholder={getSignerHashFormatHint(value.type)}
             value={value?.key || ""}
             error={error?.key}
             onChange={(event: React.ChangeEvent<HTMLInputElement>) => {

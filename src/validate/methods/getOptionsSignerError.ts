@@ -1,4 +1,8 @@
 import { isEmptyObject } from "@/helpers/isEmptyObject";
+import {
+  getSignerHashFormatHint,
+  parseSignerHash,
+} from "@/helpers/parseSignerHash";
 import { sanitizeObject } from "@/helpers/sanitizeObject";
 import { OptionSigner } from "@/types/types";
 
@@ -21,7 +25,10 @@ export const getOptionsSignerError = (signer: OptionSigner | undefined) => {
       break;
     case "sha256Hash":
     case "preAuthTx":
-      error.key = signer.key ? hasValidator(signer.key) : "";
+      error.key =
+        signer.key && !parseSignerHash(signer.type, signer.key)
+          ? getSignerHashFormatHint(signer.type)
+          : "";
       break;
     default:
     // Do nothing
@@ -30,12 +37,4 @@ export const getOptionsSignerError = (signer: OptionSigner | undefined) => {
   const sanitized = sanitizeObject(error);
 
   return isEmptyObject(sanitized) ? false : sanitized;
-};
-
-const hasValidator = (value: string) => {
-  if (!value.match(/^[0-9a-f]{64}$/gi)) {
-    return "Accepts a 32-byte hash in hexadecimal format (64 characters).";
-  }
-
-  return false;
 };
