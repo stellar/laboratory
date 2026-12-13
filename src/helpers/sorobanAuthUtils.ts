@@ -167,19 +167,27 @@ export const extractAuthEntries = (
  * versions, returning the base64 transaction envelope XDR.
  *
  * Operates on the envelope from `toEnvelope()`, which is a fresh copy, so the
- * source transaction is left untouched.
+ * source transaction is left untouched. For a fee-bump transaction the auth
+ * entries belong to the inner transaction.
  */
 export const replaceAuthEntries = (
-  transaction: Transaction,
+  transaction: Transaction | FeeBumpTransaction,
   signedEntriesXdr: string[],
 ): string => {
   const envelope = transaction.toEnvelope();
-  const txEnvelope = xdr.expectUnionVariant(envelope, "envelopeTypeTx");
+
+  // A fee-bump transaction carries its operations in the inner transaction.
+  const isFeeBump = envelope.type === "envelopeTypeTxFeeBump";
+
+  const txEnvelope = isFeeBump
+    ? envelope.feeBump.tx.innerTx.v1
+    : xdr.expectUnionVariant(envelope, "envelopeTypeTx").v1;
+
   const signedAuth = signedEntriesXdr.map((entryBase64) =>
     xdr.SorobanAuthorizationEntry.fromXdr(entryBase64, "base64"),
   );
 
-  for (const op of txEnvelope.v1.tx.operations) {
+  for (const op of txEnvelope.tx.operations) {
     if (op.body.type === "invokeHostFunction") {
       const ihf = op.body.invokeHostFunctionOp;
       // `auth` is readonly-typed but the array itself is live, and `envelope`

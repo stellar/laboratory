@@ -356,3 +356,108 @@ describe("getImportedSignedEntryIndices", () => {
     ).toEqual([]);
   });
 });
+
+describe("replaceAuthEntries with a fee-bump transaction", () => {
+  it("puts the signed entries into the inner transaction", async () => {
+    const signed = await authorizeInvocation({
+      signer: Keypair.random(),
+      validUntilLedgerSeq: 1_000_000,
+      invocation: buildInvocation(),
+      networkPassphrase: NETWORK,
+      authV2: false,
+    });
+
+    const inner = new TransactionBuilder(
+      new Account(Keypair.random().publicKey(), "0"),
+      { fee: BASE_FEE, networkPassphrase: NETWORK },
+    )
+      .addOperation(
+        Operation.invokeHostFunction({
+          func: xdr.HostFunction.hostFunctionTypeInvokeContract(
+            new xdr.InvokeContractArgs({
+              contractAddress: new Address(
+                "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+              ).toScAddress(),
+              functionName: "transfer",
+              args: [nativeToScVal("1", { type: "i128" })],
+            }),
+          ),
+          auth: [
+            new xdr.SorobanAuthorizationEntry({
+              credentials:
+                xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+              rootInvocation: buildInvocation(),
+            }),
+          ],
+        }),
+      )
+      .setTimeout(30)
+      .build();
+
+    const feeBump = TransactionBuilder.buildFeeBumpTransaction(
+      Keypair.random(),
+      BASE_FEE,
+      inner,
+      NETWORK,
+    );
+
+    const result = replaceAuthEntries(feeBump, [signed.toXdr("base64")]);
+
+    const envelope = xdr.TransactionEnvelope.fromXdr(result, "base64");
+    const innerEnvelope = xdr.expectUnionVariant(
+      envelope,
+      "envelopeTypeTxFeeBump",
+    ).feeBump.tx.innerTx;
+
+    const op = xdr.expectUnionVariant(
+      innerEnvelope.v1.tx.operations[0].body,
+      "invokeHostFunction",
+    ).invokeHostFunctionOp;
+
+    expect(op.auth.map((entry) => entry.toXdr("base64"))).toEqual([
+      signed.toXdr("base64"),
+    ]);
+  });
+});
+
+describe("auth entries survive an XDR round trip", () => {
+  it("keeps the signed entries when the transaction is parsed again", async () => {
+    const signed = await authorizeInvocation({
+      signer: Keypair.random(),
+      validUntilLedgerSeq: 1_000_000,
+      invocation: buildInvocation(),
+      networkPassphrase: NETWORK,
+      authV2: false,
+    });
+
+    const tx = new TransactionBuilder(
+      new Account(Keypair.random().publicKey(), "0"),
+      { fee: BASE_FEE, networkPassphrase: NETWORK },
+    )
+      .addOperation(
+        Operation.invokeHostFunction({
+          func: xdr.HostFunction.hostFunctionTypeInvokeContract(
+            new xdr.InvokeContractArgs({
+              contractAddress: new Address(
+                "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+              ).toScAddress(),
+              functionName: "transfer",
+              args: [nativeToScVal("1", { type: "i128" })],
+            }),
+          ),
+          auth: [signed],
+        }),
+      )
+      .setTimeout(30)
+      .build();
+
+    const reparsed = TransactionBuilder.fromXdr(tx.toXDR(), NETWORK);
+    const operation = reparsed.operations[0] as unknown as {
+      auth: xdr.SorobanAuthorizationEntry[];
+    };
+
+    expect(operation.auth.map((entry) => entry.toXdr("base64"))).toEqual([
+      signed.toXdr("base64"),
+    ]);
+  });
+});
