@@ -1,6 +1,7 @@
 import {
   FeeBumpTransaction,
   inspectAuthEntry,
+  Keypair,
   Transaction,
   xdr,
 } from "@stellar/stellar-sdk";
@@ -137,6 +138,31 @@ export const getImportedSignedEntryIndices = ({
   }
 
   return indices;
+};
+
+/**
+ * Returns true when the secret key belongs to the address an auth entry has
+ * to be signed for.
+ *
+ * Every entry is signed for its own address, so one key can't sign an entry
+ * that belongs to another account.
+ *
+ * @param secretKey - The secret key to check
+ * @param address - The address the entry has to be signed for
+ */
+export const secretKeyMatchesAddress = (
+  secretKey: string,
+  address: string | null,
+): boolean => {
+  if (!address) {
+    return false;
+  }
+
+  try {
+    return Keypair.fromSecret(secretKey).publicKey() === address;
+  } catch {
+    return false;
+  }
 };
 
 /**
