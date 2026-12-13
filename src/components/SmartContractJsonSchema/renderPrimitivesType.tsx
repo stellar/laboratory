@@ -9,6 +9,7 @@ import { convertSpecTypeToScValType } from "@/helpers/sorobanUtils";
 import { validate } from "@/validate";
 
 import { PositiveIntPicker } from "@/components/FormElements/PositiveIntPicker";
+import { ScaledIntPicker } from "@/components/FormElements/ScaledIntPicker";
 import { ColorTypePill } from "@/components/ColorTypePill";
 import { SdsLink } from "@/components/SdsLink";
 import { AddressSelector as AddressSelectorComponent } from "@/components/AddressSelector";
@@ -105,6 +106,12 @@ export const renderPrimitivesType = ({
     labelSuffix: isOptional ? "optional" : undefined,
   };
 
+  // The amount as typed and the number of decimals it's scaled by. Both are
+  // kept next to the raw integer in the form, so a re-render can show the
+  // amount again.
+  const argRaw = get(parsedSorobanOperation.args, path.join("."))?.raw || "";
+  const argScale = get(parsedSorobanOperation.args, path.join("."))?.scale ?? 0;
+
   const invokeContractBaseProps = {
     contract_id: parsedSorobanOperation.contract_id,
     function_name: parsedSorobanOperation.function_name,
@@ -113,6 +120,7 @@ export const renderPrimitivesType = ({
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
     schemaType: string,
+    extra?: AnyObject,
   ) => {
     const scValType = convertSpecTypeToScValType(schemaType);
     const formattedPath = jsonSchema.formatPathWithBrackets(path);
@@ -124,6 +132,7 @@ export const renderPrimitivesType = ({
         {
           value: e.target.value,
           type: scValType,
+          ...extra,
         },
       );
 
@@ -138,7 +147,7 @@ export const renderPrimitivesType = ({
         ...invokeContractBaseProps,
         args: {
           ...parsedSorobanOperation.args,
-          [name]: { value: e.target.value, type: scValType },
+          [name]: { value: e.target.value, type: scValType, ...extra },
         },
       });
     }
@@ -173,6 +182,27 @@ export const renderPrimitivesType = ({
         return newFormError;
       });
     }
+  };
+
+  /**
+   * Stores a scaled amount and validates the raw integer it produces.
+   *
+   * The amount as typed and the number of decimals are kept next to the raw
+   * integer, so the form can show the amount again after a re-render.
+   */
+  const handleScaledChange = (
+    scaledValue: string,
+    rawValue: string,
+    scale: number,
+    schemaType: string,
+    validateFn: (value: string, required?: boolean) => string | false,
+  ) => {
+    const syntheticEvent = {
+      target: { value: scaledValue },
+    } as React.ChangeEvent<HTMLInputElement>;
+
+    handleChange(syntheticEvent, schemaType, { raw: rawValue, scale });
+    handleValidate(syntheticEvent, validateFn);
   };
 
   const InputLabel = (
@@ -267,25 +297,39 @@ export const renderPrimitivesType = ({
       );
     case "U128":
       return (
-        <PositiveIntPicker
+        <ScaledIntPicker
           {...sharedProps}
-          label={InputLabel}
           key={path.join(".")}
-          onChange={(e) => {
-            handleChange(e, schemaType);
-            handleValidate(e, validate.getU128Error);
+          label={InputLabel}
+          value={argRaw}
+          scale={argScale}
+          onChange={(scaledValue, rawValue, scale) => {
+            handleScaledChange(
+              scaledValue,
+              rawValue,
+              scale,
+              schemaType,
+              validate.getU128Error,
+            );
           }}
         />
       );
     case "U256":
       return (
-        <PositiveIntPicker
+        <ScaledIntPicker
           {...sharedProps}
           key={path.join(".")}
           label={InputLabel}
-          onChange={(e) => {
-            handleChange(e, schemaType);
-            handleValidate(e, validate.getU256Error);
+          value={argRaw}
+          scale={argScale}
+          onChange={(scaledValue, rawValue, scale) => {
+            handleScaledChange(
+              scaledValue,
+              rawValue,
+              scale,
+              schemaType,
+              validate.getU256Error,
+            );
           }}
         />
       );
@@ -317,28 +361,40 @@ export const renderPrimitivesType = ({
       );
     case "I128":
       return (
-        <Input
+        <ScaledIntPicker
           {...sharedProps}
           key={path.join(".")}
           label={InputLabel}
-          onChange={(e) => {
-            handleChange(e, schemaType);
-            handleValidate(e, validate.getI128Error);
+          value={argRaw}
+          scale={argScale}
+          onChange={(scaledValue, rawValue, scale) => {
+            handleScaledChange(
+              scaledValue,
+              rawValue,
+              scale,
+              schemaType,
+              validate.getI128Error,
+            );
           }}
-          fieldSize="md"
         />
       );
     case "I256":
       return (
-        <Input
+        <ScaledIntPicker
           {...sharedProps}
           key={path.join(".")}
           label={InputLabel}
-          onChange={(e) => {
-            handleChange(e, schemaType);
-            handleValidate(e, validate.getI256Error);
+          value={argRaw}
+          scale={argScale}
+          onChange={(scaledValue, rawValue, scale) => {
+            handleScaledChange(
+              scaledValue,
+              rawValue,
+              scale,
+              schemaType,
+              validate.getI256Error,
+            );
           }}
-          fieldSize="md"
         />
       );
     case "Bool":
