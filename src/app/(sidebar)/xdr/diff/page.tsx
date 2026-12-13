@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Text, Button, Icon } from "@stellar/design-system";
 import { DiffEditor } from "@monaco-editor/react";
 
@@ -14,6 +14,7 @@ import { CopyJsonPayloadButton } from "@/components/CopyJsonPayloadButton";
 
 import { prettifyJsonString } from "@/helpers/prettifyJsonString";
 import { decodeXdr } from "@/helpers/decodeXdr";
+import { getSignerChangeLines } from "@/helpers/signerChanges";
 
 import { useIsXdrInit } from "@/hooks/useIsXdrInit";
 import { useStore } from "@/store/useStore";
@@ -21,6 +22,7 @@ import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 import { XDR_TYPE_TRANSACTION_ENVELOPE } from "@/constants/settings";
 
 import "@/components/CodeEditor/styles.scss";
+import "./styles.scss";
 
 export default function DiffXdr() {
   const { theme } = useStore();
@@ -37,6 +39,21 @@ export default function DiffXdr() {
   const [jsonTwoError, setJsonTwoError] = useState("");
 
   const [xdrType, setXdrType] = useState(XDR_TYPE_TRANSACTION_ENVELOPE);
+
+  // The signer and threshold changes between the two transactions, in plain
+  // language. A raw JSON diff doesn't make it obvious that a signer was
+  // removed or that a threshold didn't change.
+  const signerChanges = useMemo(() => {
+    if (!jsonOne || !jsonTwo) {
+      return [];
+    }
+
+    try {
+      return getSignerChangeLines(JSON.parse(jsonOne), JSON.parse(jsonTwo));
+    } catch {
+      return [];
+    }
+  }, [jsonOne, jsonTwo]);
 
   const ERROR_MESSAGE_NOTE = "Make sure the XDR value and type are valid.";
   const DEFAULT_JSON_ONE = JSON.stringify(
@@ -188,6 +205,24 @@ export default function DiffXdr() {
                 size="sm"
               />
             ) : null}
+          </Box>
+        ) : null}
+
+        {signerChanges.length > 0 ? (
+          <Box
+            gap="xs"
+            addlClassName="DiffXdr__signerChanges"
+            data-testid="diff-xdr-signer-changes"
+          >
+            <Text as="h3" size="sm" weight="medium">
+              Signer and threshold changes
+            </Text>
+
+            {signerChanges.map((change) => (
+              <Text as="div" size="xs" key={change}>
+                {change}
+              </Text>
+            ))}
           </Box>
         ) : null}
 

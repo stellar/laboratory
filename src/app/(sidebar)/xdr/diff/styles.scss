@@ -1,0 +1,8 @@
+@use "../../../../styles/utils.scss" as *;
+
+.DiffXdr__signerChanges {
+  padding: pxToRem(12px) pxToRem(16px);
+  border: 1px solid var(--sds-clr-gray-06);
+  border-radius: pxToRem(4px);
+  background-color: var(--sds-clr-gray-02);
+}
