@@ -135,6 +135,30 @@ const SavedContractItem = ({
         }
       />
 
+      {contract.muxedAddress ? (
+        <>
+          <Input
+            id={`saved-contract-${contract.timestamp}-muxed-address`}
+            data-testid="saved-contract-muxed-address"
+            fieldSize="md"
+            value={contract.muxedAddress}
+            readOnly
+            leftElement="Muxed address"
+            copyButton={{ position: "right" }}
+          />
+
+          <Input
+            id={`saved-contract-${contract.timestamp}-muxed-id`}
+            data-testid="saved-contract-muxed-id"
+            fieldSize="md"
+            value={contract.muxedId || ""}
+            readOnly
+            leftElement="Muxed ID"
+            copyButton={{ position: "right" }}
+          />
+        </>
+      ) : null}
+
       <Input
         id={`saved-contract-${contract.timestamp}-id`}
         data-testid="saved-contract-id"
@@ -160,7 +184,8 @@ const SavedContractItem = ({
             onClick={() => {
               // Set a temporary param in URL that we will remove when the route
               // loads.
-              setSavedContractId(contract.contractId);
+              // A saved muxed contract opens with its muxed ID
+              setSavedContractId(contract.muxedAddress || contract.contractId);
               trackEvent(TrackingEvent.SMART_CONTRACTS_SAVED_VIEW_IN_EXPLORER);
 
               delayedAction({
