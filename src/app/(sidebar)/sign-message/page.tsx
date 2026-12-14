@@ -14,6 +14,7 @@ import { ValidationResponseCard } from "@/components/ValidationResponseCard";
 
 import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
 import { SignedMessage } from "@/helpers/messageHelper";
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
 type ActiveTab = "sign" | "verify";
 
@@ -42,6 +43,7 @@ export default function SignMessagePage() {
         tabs={TABS}
         activeTabId={activeTab}
         onChange={(id) => {
+          trackEvent(TrackingEvent.SIGN_MESSAGE_TAB, { tab: id });
           setActiveTab(id as ActiveTab);
           setPrefillSignedResult(false);
           setVerifyResult(null);
@@ -124,7 +126,16 @@ export default function SignMessagePage() {
                 prefill={
                   prefillSignedResult && signedResult ? signedResult : null
                 }
-                onVerify={setVerifyResult}
+                onVerify={(result) => {
+                  if (result) {
+                    trackEvent(
+                      result.isValid
+                        ? TrackingEvent.SIGN_MESSAGE_VERIFY_VALID
+                        : TrackingEvent.SIGN_MESSAGE_VERIFY_INVALID,
+                    );
+                  }
+                  setVerifyResult(result);
+                }}
               />
             </Box>
           </PageCard>

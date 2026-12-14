@@ -44,6 +44,7 @@ import {
 import { validate } from "@/validate";
 
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import { getSimulationErrorCode } from "@/metrics/errorCodes";
 
 import { AuthModeType, XdrFormatType } from "@/types/types";
 
@@ -255,13 +256,20 @@ export const SimulateStepContent = ({
 
       if (simBase64Response) {
         actions.setSimulationResult(JSON.stringify(simBase64Response, null, 2));
-        const hasError = Boolean(
-          simBase64Response?.error || simBase64Response?.result?.error,
-        );
+        const simError =
+          simBase64Response?.error || simBase64Response?.result?.error;
+        const hasError = Boolean(simError);
 
-        if (!hasError) {
+        if (hasError) {
+          trackEvent(TrackingEvent.TRANSACTION_SIMULATE_ERROR, {
+            errorCode: getSimulationErrorCode(simError),
+          });
+        } else {
           const isReadOnly = checkIsReadOnly(simBase64Response);
           actions.setSimulationReadOnly(isReadOnly);
+          trackEvent(TrackingEvent.TRANSACTION_SIMULATE_SUCCESS, {
+            isReadOnly,
+          });
 
           const latestLedger = Number(
             simBase64Response?.result?.latestLedger ?? 0,
@@ -328,8 +336,11 @@ export const SimulateStepContent = ({
           }
         }
       }
-    } catch {
-      // Error is captured by React Query's error state
+    } catch (e) {
+      // Error is shown from React Query's error state
+      trackEvent(TrackingEvent.TRANSACTION_SIMULATE_ERROR, {
+        errorCode: getSimulationErrorCode(e),
+      });
     }
   };
 

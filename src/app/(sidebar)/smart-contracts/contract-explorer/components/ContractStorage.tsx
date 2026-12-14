@@ -28,6 +28,7 @@ import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 import {
   ContractStorageProcessedItem,
   ContractStorageResponseItem,
+  DataTablePageNav,
   NetworkType,
   SortDirection,
 } from "@/types/types";
@@ -80,6 +81,7 @@ export const ContractStorage = ({
     backendResult.isError &&
     totalEntriesCount !== undefined;
   const isUsingStellarExpert = isSourceStellarExpert || isBackendStorageFailed;
+  const dataSource = isUsingStellarExpert ? "stellar_expert" : "backend";
 
   // Stellar Expert data source (fallback)
   const seResult = useSEContractStorage({
@@ -102,10 +104,13 @@ export const ContractStorage = ({
   useEffect(() => {
     if (isActive && activeResult.isSuccess && activeResult.data) {
       trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_STORAGE_LOADED, {
-        source: isUsingStellarExpert ? "stellar_expert" : "backend",
+        source: dataSource,
         ...(isBackendStorageFailed ? { fallback: "backend_error" } : {}),
       });
     }
+    // Fire once per load: only when isSuccess changes. Adding `data` would
+    // re-fire on every sort/page change (those have their own events).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive, activeResult.isSuccess]);
 
   useEffect(() => {
@@ -209,6 +214,48 @@ export const ContractStorage = ({
 
   const keyValueFilters = getKeyValueFilters();
 
+  /**
+   * Tracks a sort change. Backend sorts on the server, so it also updates the
+   * query. Stellar Expert data is sorted inside DataTable.
+   * @param headerId - Sorted column ID (`durability`, `ttl`, or `updated`)
+   * @param dir - New sort direction; `default` means the sort was cleared
+   */
+  const handleSortChange = (headerId: string, dir: SortDirection) => {
+    trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_STORAGE_SORT, {
+      source: dataSource,
+      column: headerId,
+      direction: dir,
+    });
+
+    if (isUsingStellarExpert) {
+      return;
+    }
+
+    if (dir === "default") {
+      setSortBy("updated_at");
+      setSortOrder("desc");
+    } else {
+      setSortBy(SORT_BY_MAP[headerId]);
+      setSortOrder(dir);
+    }
+    // Reset pagination on sort change
+    setCurrentHref(undefined);
+    setCurrentPage(1);
+  };
+
+  /**
+   * Tracks a move to another page of storage entries.
+   * @param page - The page moved to (1-based)
+   * @param nav - The control used
+   */
+  const trackPageChange = (page: number, nav: DataTablePageNav) => {
+    trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_STORAGE_PAGE, {
+      source: dataSource,
+      page,
+      nav,
+    });
+  };
+
   const handleRestore = (key: string, durability: string) => {
     // Reset the flow store to a clean state
     resetAll();
@@ -310,31 +357,19 @@ export const ContractStorage = ({
           ]}
           cssGridTemplateColumns="minmax(210px, 2fr) minmax(210px, 2fr) minmax(100px, 0.8fr) minmax(110px, 0.8fr) minmax(114px, 0.7fr)"
           csvFileName={contractId}
-          {...(!isUsingStellarExpert
-            ? {
-                onSortChange: (headerId: string, dir: SortDirection) => {
-                  const apiSortBy = SORT_BY_MAP[headerId];
-                  if (dir === "default") {
-                    setSortBy("updated_at");
-                    setSortOrder("desc");
-                  } else {
-                    setSortBy(apiSortBy);
-                    setSortOrder(dir);
-                  }
-                  // Reset pagination on sort change
-                  setCurrentHref(undefined);
-                  setCurrentPage(1);
-                },
-              }
-            : {})}
-          {...(!isUsingStellarExpert
-            ? {
+          onSortChange={handleSortChange}
+          {...(isUsingStellarExpert
+            ? { onPageChange: trackPageChange }
+            : {
                 pageNavConfig: {
                   prev: {
                     onClick: () => {
                       if (prevCursor) {
+                        const page = Math.max(currentPage - 1, 1);
+
                         setCurrentHref(prevCursor);
-                        setCurrentPage(Math.max(currentPage - 1, 1));
+                        setCurrentPage(page);
+                        trackPageChange(page, "prev");
                       }
                     },
                     disabled:
@@ -343,15 +378,17 @@ export const ContractStorage = ({
                   next: {
                     onClick: () => {
                       if (nextCursor) {
+                        const page = currentPage + 1;
+
                         setCurrentHref(nextCursor);
-                        setCurrentPage(currentPage + 1);
+                        setCurrentPage(page);
+                        trackPageChange(page, "next");
                       }
                     },
                     disabled: !nextCursor || isStorageLoading,
                   },
                 },
-              }
-            : {})}
+              })}
         />
 
         {/* Max entries message (SE only) */}

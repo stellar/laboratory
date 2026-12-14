@@ -49,6 +49,12 @@ import { stellarExpertTransactionLink } from "@/helpers/stellarExpertTransaction
 import { stellarExpertContractLink } from "@/helpers/stellarExpertContractLink";
 import { isEmptyObject } from "@/helpers/isEmptyObject";
 
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import {
+  getSimulationErrorCode,
+  getSubmitRpcErrorCode,
+} from "@/metrics/errorCodes";
+
 import { NetworkType } from "@/types/types";
 
 // Time bound (in seconds) for the upload/deploy transactions. Generous enough
@@ -150,6 +156,7 @@ export default function DeployContract() {
 
         return null;
       } catch (e) {
+        trackEvent(TrackingEvent.DEPLOY_CONTRACT_CONSTRUCTOR_ERROR);
         setPageError(`Error getting constructor schema: ${e}.`);
         return null;
       }
@@ -352,6 +359,63 @@ export default function DeployContract() {
   }, [isRpcWasmBinarySuccess]);
 
   // ===========================================================================
+  // Tracking effects
+  // ===========================================================================
+  useEffect(() => {
+    if (isRpcWasmBinarySuccess) {
+      trackEvent(TrackingEvent.DEPLOY_CONTRACT_WASM_ALREADY_UPLOADED);
+    }
+  }, [isRpcWasmBinarySuccess]);
+
+  useEffect(() => {
+    if (uploadTxError) {
+      trackEvent(TrackingEvent.DEPLOY_CONTRACT_UPLOAD_BUILD_ERROR, {
+        errorCode: getSimulationErrorCode(uploadTxError),
+      });
+    }
+  }, [uploadTxError]);
+
+  useEffect(() => {
+    if (isSubmitUploadTxSuccess) {
+      trackEvent(TrackingEvent.DEPLOY_CONTRACT_UPLOAD_SUBMIT_SUCCESS);
+    }
+  }, [isSubmitUploadTxSuccess]);
+
+  useEffect(() => {
+    if (submitUploadTxError) {
+      trackEvent(TrackingEvent.DEPLOY_CONTRACT_UPLOAD_SUBMIT_ERROR, {
+        errorCode: getSubmitRpcErrorCode(submitUploadTxError),
+      });
+    }
+  }, [submitUploadTxError]);
+
+  useEffect(() => {
+    if (deployTxError) {
+      trackEvent(TrackingEvent.DEPLOY_CONTRACT_BUILD_ERROR, {
+        errorCode: getSimulationErrorCode(deployTxError),
+      });
+    }
+  }, [deployTxError]);
+
+  useEffect(() => {
+    if (isSubmitDeployTxSuccess) {
+      trackEvent(TrackingEvent.DEPLOY_CONTRACT_BUILD_SUBMIT_SUCCESS, {
+        hasConstructor: hasConstructorArgs,
+      });
+    }
+    // Only track when the deploy succeeds
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSubmitDeployTxSuccess]);
+
+  useEffect(() => {
+    if (submitDeployTxError) {
+      trackEvent(TrackingEvent.DEPLOY_CONTRACT_BUILD_SUBMIT_ERROR, {
+        errorCode: getSubmitRpcErrorCode(submitDeployTxError),
+      });
+    }
+  }, [submitDeployTxError]);
+
+  // ===========================================================================
   // Upload effects
   // ===========================================================================
 
@@ -461,6 +525,7 @@ export default function DeployContract() {
   };
 
   const handleNavigateToContractExplorer = () => {
+    trackEvent(TrackingEvent.DEPLOY_CONTRACT_VIEW_IN_EXPLORER);
     const contractId = getContractId();
     smartContracts.updateExplorerContractId(contractId);
 
@@ -665,6 +730,9 @@ export default function DeployContract() {
                       isLoading={isUploadTxLoading || isUploadTxFetching}
                       onClick={async () => {
                         if (selectedFile) {
+                          trackEvent(
+                            TrackingEvent.DEPLOY_CONTRACT_UPLOAD_BUILD,
+                          );
                           const operation = Operation.uploadContractWasm({
                             wasm: await fileToBuffer(selectedFile),
                           });
@@ -857,6 +925,9 @@ export default function DeployContract() {
                         const wasmHashBytes = getWasmHashBytes();
 
                         if (sourceAccount && wasmHashBytes) {
+                          trackEvent(TrackingEvent.DEPLOY_CONTRACT_BUILD, {
+                            hasConstructor: hasConstructorArgs,
+                          });
                           const operation = Operation.createCustomContract({
                             wasmHash: wasmHashBytes,
                             address: Address.fromString(sourceAccount),

@@ -13,6 +13,7 @@ import {
   SignedMessage,
 } from "@/helpers/messageHelper";
 import { useStore } from "@/store/useStore";
+import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
 const HARDWARE_UNSUPPORTED_NOTE =
   "Hardware wallet message signing is not yet supported. Use a secret key or wallet extension.";
@@ -48,12 +49,18 @@ export const SignMessage = ({
       });
 
       onSigned?.(result);
+      trackEvent(TrackingEvent.SIGN_MESSAGE_SIGN_SUCCESS, {
+        method: "secret key",
+      });
 
       return {
         successMessage: `Signed with ${shortenStellarAddress(result.publicKey)}`,
       };
     } catch (e) {
       onSigned?.(null);
+      trackEvent(TrackingEvent.SIGN_MESSAGE_SIGN_ERROR, {
+        method: "secret key",
+      });
 
       return {
         errorMessage:
@@ -99,6 +106,10 @@ export const SignMessage = ({
 
       if (!signedMessage) {
         onSigned?.(null);
+        trackEvent(TrackingEvent.SIGN_MESSAGE_SIGN_ERROR, {
+          method: "wallet",
+          errorCode: "empty signature",
+        });
         return { errorMessage: "Couldn’t sign with wallet, please try again" };
       }
 
@@ -109,6 +120,7 @@ export const SignMessage = ({
         signature: signedMessage,
       };
       onSigned?.(result);
+      trackEvent(TrackingEvent.SIGN_MESSAGE_SIGN_SUCCESS, { method: "wallet" });
 
       return {
         successMessage: `Signed with ${shortenStellarAddress(result.publicKey)}`,
@@ -118,6 +130,8 @@ export const SignMessage = ({
       if (e?.code === -1) {
         return {};
       }
+
+      trackEvent(TrackingEvent.SIGN_MESSAGE_SIGN_ERROR, { method: "wallet" });
 
       return {
         errorMessage:

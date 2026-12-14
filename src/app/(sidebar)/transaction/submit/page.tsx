@@ -35,6 +35,10 @@ import { useCodeWrappedSetting } from "@/hooks/useCodeWrappedSetting";
 import { useSubmitRpcTx } from "@/query/useSubmitRpcTx";
 import { useSubmitHorizonTx } from "@/query/useSubmitHorizonTx";
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import {
+  getSubmitHorizonErrorCode,
+  getSubmitRpcErrorCode,
+} from "@/metrics/errorCodes";
 
 import { Box } from "@/components/layout/Box";
 import { PrettyJsonTransaction } from "@/components/PrettyJsonTransaction";
@@ -219,9 +223,12 @@ export default function SubmitTransaction() {
     }
 
     if (isSubmitRpcError) {
-      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, { method: "rpc" });
+      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, {
+        method: "rpc",
+        errorCode: getSubmitRpcErrorCode(submitRpcError),
+      });
     }
-  }, [isSubmitRpcError, isSubmitRpcSuccess]);
+  }, [isSubmitRpcError, isSubmitRpcSuccess, submitRpcError]);
 
   useEffect(() => {
     if (isSubmitHorizonSuccess) {
@@ -231,9 +238,12 @@ export default function SubmitTransaction() {
     }
 
     if (isSubmitHorizonError) {
-      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, { method: "horizon" });
+      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, {
+        method: "horizon",
+        errorCode: getSubmitHorizonErrorCode(submitHorizonError),
+      });
     }
-  }, [isSubmitHorizonError, isSubmitHorizonSuccess]);
+  }, [isSubmitHorizonError, isSubmitHorizonSuccess, submitHorizonError]);
 
   const resetSubmitState = () => {
     if (submitRpcError || submitRpcResponse) {

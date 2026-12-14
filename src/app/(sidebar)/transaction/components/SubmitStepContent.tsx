@@ -45,6 +45,10 @@ import { parseToLosslessJson } from "@/helpers/parseToLosslessJson";
 import { useScrollIntoView } from "@/hooks/useScrollIntoView";
 
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import {
+  getSubmitHorizonErrorCode,
+  getSubmitRpcErrorCode,
+} from "@/metrics/errorCodes";
 
 import { TransactionStepHeader } from "./TransactionStepHeader";
 
@@ -199,7 +203,10 @@ export const SubmitStepContent = ({
     }
 
     if (submitRpcError) {
-      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, { method: "rpc" });
+      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, {
+        method: "rpc",
+        errorCode: getSubmitRpcErrorCode(submitRpcError),
+      });
     }
   }, [isSubmitRpcSuccess, submitRpcError]);
 
@@ -211,7 +218,10 @@ export const SubmitStepContent = ({
     }
 
     if (submitHorizonError) {
-      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, { method: "horizon" });
+      trackEvent(TrackingEvent.TRANSACTION_SUBMIT_ERROR, {
+        method: "horizon",
+        errorCode: getSubmitHorizonErrorCode(submitHorizonError),
+      });
     }
   }, [isSubmitHorizonSuccess, submitHorizonError]);
 

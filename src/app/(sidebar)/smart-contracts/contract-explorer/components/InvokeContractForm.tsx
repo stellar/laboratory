@@ -53,6 +53,10 @@ import { getTxnToSimulate, isEmptyArgValue } from "@/helpers/sorobanUtils";
 import { SorobanInvokeValue, XdrFormatType, AnyObject } from "@/types/types";
 
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import {
+  getSimulationErrorCode,
+  getSubmitRpcErrorCode,
+} from "@/metrics/errorCodes";
 
 // Placeholder public key for simulation when no wallet is connected
 // This is a valid Stellar public key format but doesn't need to exist or be funded for simulation
@@ -241,9 +245,12 @@ export const InvokeContractForm = ({
         TrackingEvent.SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SUBMIT_ERROR,
         {
           funcName: formValue.function_name,
+          errorCode: getSubmitRpcErrorCode(submitRpcError),
         },
       );
     }
+    // Only track when the error state flips, not when the error object changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSubmitRpcError, formValue.function_name]);
 
   useEffect(() => {
@@ -457,13 +464,35 @@ export const InvokeContractForm = ({
         });
       }
 
+      // RPC returns simulation failures inside a successful response
+      const simError =
+        simBase64Response?.error || simBase64Response?.result?.error;
+
+      if (simError) {
+        trackEvent(
+          TrackingEvent.SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SIMULATE_ERROR,
+          {
+            funcName: formValue.function_name,
+            errorCode: getSimulationErrorCode(simError),
+          },
+        );
+      } else {
+        trackEvent(
+          TrackingEvent.SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SIMULATE_SUCCESS,
+          {
+            funcName: formValue.function_name,
+          },
+        );
+      }
+    } catch (error: any) {
       trackEvent(
-        TrackingEvent.SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SIMULATE_SUCCESS,
+        TrackingEvent.SMART_CONTRACTS_EXPLORER_INVOKE_CONTRACT_SIMULATE_ERROR,
         {
           funcName: formValue.function_name,
+          errorCode: getSimulationErrorCode(error),
         },
       );
-    } catch (error: any) {
+
       setInvokeError({
         message: error?.message || "Failed to simulate transaction",
         methodType: "Simulate",

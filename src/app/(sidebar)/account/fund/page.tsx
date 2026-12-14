@@ -35,6 +35,10 @@ import { InputSideElement } from "@/components/InputSideElement";
 import { SignTransactionXdr } from "@/components/SignTransactionXdr";
 
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
+import {
+  getFriendbotErrorCode,
+  getSubmitHorizonErrorCode,
+} from "@/metrics/errorCodes";
 
 import { SwitchNetwork } from "./components/SwitchNetwork";
 
@@ -132,7 +136,6 @@ export default function FundAccount() {
 
   const {
     mutate: submitTx,
-    isSuccess: isSubmitSuccess,
     error: submitError,
     isPending: isSubmitPending,
     reset: resetSubmitTx,
@@ -231,29 +234,49 @@ export default function FundAccount() {
     }
   }, [fetchAccountInfo, inputPublicKey, isFetchInfoEnabled]);
 
+  // Track trustline errors. Each failure is a new error object.
   useEffect(() => {
-    if (isSubmitSuccess) {
-      resetAddTrustlineQuery();
-      resetSubmitTx();
-      fetchAccountInfo();
-      setSignedTx(null);
-      setActiveToken("");
-
-      const assetCode = getCurrentAsset().assetCode;
-
-      addFloatNotification({
-        id: `fund-account-success-${assetCode}`,
-        type: "success",
-        title: "Trustline added",
-        description: `${assetCode} trustline has been successfully added to ${shortenStellarAddress(inputPublicKey)} on ${network.label}.`,
+    if (addTrustlineError) {
+      trackEvent(TrackingEvent.ACCOUNT_FUND_ADD_TRUSTLINE_ERROR, {
+        step: "build",
       });
     }
-  }, [
-    fetchAccountInfo,
-    isSubmitSuccess,
-    resetAddTrustlineQuery,
-    resetSubmitTx,
-  ]);
+  }, [addTrustlineError]);
+
+  useEffect(() => {
+    if (submitError) {
+      trackEvent(TrackingEvent.ACCOUNT_FUND_ADD_TRUSTLINE_ERROR, {
+        step: "submit",
+        errorCode: getSubmitHorizonErrorCode(submitError),
+      });
+    }
+  }, [submitError]);
+
+  /**
+   * Runs once when the trustline transaction is submitted: tracks it, resets
+   * the trustline flow, reloads the account, and shows a notification.
+   * Called from `submitTx`’s `onSuccess`, so it sees the asset and account
+   * that were submitted.
+   */
+  const handleSubmitSuccess = () => {
+    const assetCode = getCurrentAsset().assetCode;
+
+    trackEvent(TrackingEvent.ACCOUNT_FUND_ADD_TRUSTLINE_SUCCESS, {
+      asset: assetCode,
+    });
+    resetAddTrustlineQuery();
+    resetSubmitTx();
+    fetchAccountInfo();
+    setSignedTx(null);
+    setActiveToken("");
+
+    addFloatNotification({
+      id: `fund-account-success-${assetCode}`,
+      type: "success",
+      title: "Trustline added",
+      description: `${assetCode} trustline has been successfully added to ${shortenStellarAddress(inputPublicKey)} on ${network.label}.`,
+    });
+  };
 
   if (network.id === "mainnet") {
     return <SwitchNetwork />;
@@ -283,8 +306,16 @@ export default function FundAccount() {
     setActiveToken(id);
 
     if (id === "xlm") {
-      fetchFriendBot();
       trackEvent(TrackingEvent.ACCOUNT_FUND_FUND_ACCOUNT);
+      fetchFriendBot().then(({ isSuccess, error }) => {
+        if (isSuccess) {
+          trackEvent(TrackingEvent.ACCOUNT_FUND_FUND_ACCOUNT_SUCCESS);
+        } else if (error) {
+          trackEvent(TrackingEvent.ACCOUNT_FUND_FUND_ACCOUNT_ERROR, {
+            errorCode: getFriendbotErrorCode(error),
+          });
+        }
+      });
     } else {
       openUrl("https://faucet.circle.com/");
     }
@@ -583,12 +614,15 @@ export default function FundAccount() {
                       variant="secondary"
                       onClick={() => {
                         if (signedTx) {
-                          submitTx({
-                            horizonUrl: network.horizonUrl,
-                            transactionXdr: signedTx,
-                            networkPassphrase: network.passphrase,
-                            headers: getNetworkHeaders(network, "horizon"),
-                          });
+                          submitTx(
+                            {
+                              horizonUrl: network.horizonUrl,
+                              transactionXdr: signedTx,
+                              networkPassphrase: network.passphrase,
+                              headers: getNetworkHeaders(network, "horizon"),
+                            },
+                            { onSuccess: handleSubmitSuccess },
+                          );
                         }
                       }}
                       disabled={!signedTx}
