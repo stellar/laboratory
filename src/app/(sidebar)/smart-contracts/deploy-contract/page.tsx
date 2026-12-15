@@ -14,7 +14,6 @@ import {
 import { Address, contract, Operation } from "@stellar/stellar-sdk";
 import { parseContractMetadata } from "@stellar-expert/contract-wasm-interface-parser";
 import { Buffer } from "buffer";
-import { parse } from "lossless-json";
 import { JSONSchema7 } from "json-schema";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -37,14 +36,13 @@ import { useSubmitRpcTx } from "@/query/useSubmitRpcTx";
 import { useWasmBinaryFromRpc } from "@/query/useWasmBinaryFromRpc";
 import { DereferencedSchemaType } from "@/constants/jsonSchema";
 import { Routes } from "@/constants/routes";
-import { useIsXdrInit } from "@/hooks/useIsXdrInit";
 import { validate } from "@/validate";
 
-import * as StellarXdr from "@/helpers/StellarXdr";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
 import { delayedAction } from "@/helpers/delayedAction";
 import { dereferenceSchema } from "@/helpers/dereferenceSchema";
 import { getScValsFromArgs } from "@/helpers/sorobanUtils";
+import { getDeployedContractId } from "@/helpers/getDeployedContractId";
 import { stellarExpertTransactionLink } from "@/helpers/stellarExpertTransactionLink";
 import { stellarExpertContractLink } from "@/helpers/stellarExpertContractLink";
 import { isEmptyObject } from "@/helpers/isEmptyObject";
@@ -179,8 +177,6 @@ export default function DeployContract() {
 
     return null;
   };
-
-  const isXdrInit = useIsXdrInit();
 
   const computeWasmFileHash = useCallback(
     async (file: File): Promise<string> => {
@@ -527,7 +523,7 @@ export default function DeployContract() {
   const handleNavigateToContractExplorer = () => {
     trackEvent(TrackingEvent.DEPLOY_CONTRACT_VIEW_IN_EXPLORER);
     const contractId = getContractId();
-    smartContracts.updateExplorerContractId(contractId);
+    smartContracts.updateExplorerContractId(contractId ?? "");
 
     delayedAction({
       action: () => {
@@ -542,22 +538,8 @@ export default function DeployContract() {
     return Buffer.from(arrayBuffer);
   };
 
-  const getContractId = () => {
-    try {
-      const xdr = submitDeployTxResponse?.result?.envelopeXdr?.toXdr("base64");
-
-      if (isXdrInit && xdr) {
-        const decodedString = StellarXdr.decode("TransactionEnvelope", xdr);
-        const parsedDecoded = parse(decodedString) as any;
-
-        return parsedDecoded?.tx?.tx?.ext?.v1?.resources?.footprint
-          ?.read_write?.[0]?.contract_data?.contract;
-      }
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (e) {
-      return null;
-    }
-  };
+  const getContractId = () =>
+    getDeployedContractId(submitDeployTxResponse?.result?.returnValue);
 
   const isArgsFilled = (constrArgs: any) => {
     const required = constructorSchema?.required;
