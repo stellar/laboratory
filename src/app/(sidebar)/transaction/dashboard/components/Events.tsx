@@ -62,6 +62,7 @@ export const Events = ({
             json={value}
             isReady={isXdrInit}
             formatAsset={true}
+            addressLinkSource="dashboard: events"
           />
         </div>
       </div>

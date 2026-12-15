@@ -1,17 +1,15 @@
 import { Fragment } from "react";
-import { extractBaseAddress, StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
+import { StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
 import { parse, stringify } from "lossless-json";
 import { v4 as uuidv4 } from "uuid";
 
-import { SdsLink } from "@/components/SdsLink";
-import { STELLAR_EXPERT } from "@/constants/settings";
+import {
+  StellarAddressLink,
+  StellarAddressLinkSource,
+} from "@/components/StellarAddressLink";
 
 import { useStore } from "@/store/useStore";
-import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
 import * as StellarXdr from "@/helpers/StellarXdr";
-import { getStellarExpertNetwork } from "@/helpers/getStellarExpertNetwork";
-import { buildContractExplorerHref } from "@/helpers/buildContractExplorerHref";
-import { getContractIdError } from "@/validate/methods/getContractIdError";
 
 import { AnyObject } from "@/types/types";
 
@@ -22,11 +20,14 @@ export const ScValPrettyJson = ({
   xdrString,
   json,
   formatAsset,
+  addressLinkSource,
 }: {
   isReady: boolean;
   xdrString?: string;
   json?: AnyObject | null;
   formatAsset?: boolean;
+  /** Where this is shown, for address link click analytics */
+  addressLinkSource: StellarAddressLinkSource;
 }) => {
   const { network } = useStore();
 
@@ -59,33 +60,13 @@ export const ScValPrettyJson = ({
     }
   };
 
-  const renderAddress = (value: string) => {
-    const seNetwork = getStellarExpertNetwork(network.id);
-    // A muxed contract (W...) links to its base contract (C...)
-    const isMuxedContract = StrKey.isValidMuxedContract(value);
-    const isContract = isMuxedContract || !getContractIdError(value);
-
-    if (seNetwork) {
-      const params = isContract
-        ? {
-            href: buildContractExplorerHref(
-              isMuxedContract ? extractBaseAddress(value) : value,
-            ),
-            target: "_blank",
-          }
-        : {
-            href: `${STELLAR_EXPERT}/${seNetwork}/account/${value}`,
-          };
-
-      return (
-        <SdsLink {...params} variant="secondary" isUnderline title={value}>
-          {shortenStellarAddress(value)}
-        </SdsLink>
-      );
-    }
-
-    return shortenStellarAddress(value);
-  };
+  const renderAddress = (value: string) => (
+    <StellarAddressLink
+      value={value}
+      networkId={network.id}
+      source={addressLinkSource}
+    />
+  );
 
   const renderPrimitive = ({
     value,
@@ -451,7 +432,14 @@ export const ScValPrettyJson = ({
 // =============================================================================
 // Classic Operations Pretty JSON
 // =============================================================================
-export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
+export const ClassicOpPrettyJson = ({
+  value,
+  addressLinkSource,
+}: {
+  value: any;
+  /** Where this is shown, for address link click analytics */
+  addressLinkSource: StellarAddressLinkSource;
+}) => {
   const { network } = useStore();
 
   const getValueType = (val: any): string => {
@@ -468,7 +456,8 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
       if (
         StrKey.isValidEd25519PublicKey(val) ||
         StrKey.isValidMed25519PublicKey(val) ||
-        StrKey.isValidContract(val)
+        StrKey.isValidContract(val) ||
+        StrKey.isValidMuxedContract(val)
       ) {
         return "address";
       }
@@ -495,29 +484,13 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
     return "unknown";
   };
 
-  const renderAddress = (val: string) => {
-    const seNetwork = getStellarExpertNetwork(network.id);
-    const isContract = !getContractIdError(val);
-
-    if (seNetwork) {
-      const params = isContract
-        ? {
-            href: buildContractExplorerHref(val),
-            target: "_blank",
-          }
-        : {
-            href: `${STELLAR_EXPERT}/${seNetwork}/account/${val}`,
-          };
-
-      return (
-        <SdsLink {...params} variant="secondary" isUnderline title={val}>
-          {shortenStellarAddress(val)}
-        </SdsLink>
-      );
-    }
-
-    return shortenStellarAddress(val);
-  };
+  const renderAddress = (val: string) => (
+    <StellarAddressLink
+      value={val}
+      networkId={network.id}
+      source={addressLinkSource}
+    />
+  );
 
   const renderAssetObject = (asset: any, hasComma: boolean = false) => {
     if (asset?.credit_alphanum4 || asset?.credit_alphanum12) {

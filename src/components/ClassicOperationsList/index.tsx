@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Card, Icon } from "@stellar/design-system";
 
 import { ClassicOpPrettyJson } from "@/components/StellarDataRenderer";
+import { StellarAddressLinkSource } from "@/components/StellarAddressLink";
 import { Box } from "@/components/layout/Box";
 
 import "./styles.scss";
@@ -32,13 +33,17 @@ export const getClassicOperationType = (op: ClassicOperationJson): string =>
  * @param operations - Operations to render, in XDR JSON form
  * @param pageSize - Operations shown per page; omit to render all of them
  *   without pagination controls
+ * @param addressLinkSource - Where the list is shown, for address link click
+ *   analytics
  */
 export const ClassicOperationsList = ({
   operations,
   pageSize,
+  addressLinkSource,
 }: {
   operations: ClassicOperationJson[];
   pageSize?: number;
+  addressLinkSource: StellarAddressLinkSource;
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -106,12 +111,17 @@ export const ClassicOperationsList = ({
                   <Card variant="secondary">
                     <div className="ClassicOperationsList__operationDetails">
                       {isPrimitive ? (
-                        <InfoField label="value" value={operationData} />
+                        <InfoField
+                          label="value"
+                          value={operationData}
+                          addressLinkSource={addressLinkSource}
+                        />
                       ) : (
                         Object.keys(operationData).map((val, idx) => (
                           <InfoField
                             label={val}
                             value={operationData[val]}
+                            addressLinkSource={addressLinkSource}
                             key={idx}
                           />
                         ))
@@ -177,12 +187,23 @@ export const ClassicOperationsList = ({
   );
 };
 
-const InfoField = ({ label, value }: { label: string; value: any }) => {
+const InfoField = ({
+  label,
+  value,
+  addressLinkSource,
+}: {
+  label: string;
+  value: any;
+  addressLinkSource: StellarAddressLinkSource;
+}) => {
   return (
     <Box gap="xs" direction="row" addlClassName="InfoFieldItem">
       <div className="InfoFieldItem__label">{getLabel(label)}</div>
       <div className="InfoFieldItem__value">
-        <ClassicOpPrettyJson value={value} />
+        <ClassicOpPrettyJson
+          value={value}
+          addressLinkSource={addressLinkSource}
+        />
       </div>
     </Box>
   );

@@ -38,7 +38,11 @@ export const ClassicOperations = ({
             Operations
           </Heading>
 
-          <ClassicOperationsList operations={operations} pageSize={PAGE_SIZE} />
+          <ClassicOperationsList
+            operations={operations}
+            pageSize={PAGE_SIZE}
+            addressLinkSource="dashboard: operations"
+          />
         </Box>
       </Card>
     </div>

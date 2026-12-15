@@ -48,6 +48,8 @@ import { Bindings } from "./Bindings";
 export const ContractInfo = ({
   infoData,
   contractId,
+  muxedAddress,
+  muxedId,
   backendStatus,
   buildVerification,
   wasmHash,
@@ -60,6 +62,10 @@ export const ContractInfo = ({
 }: {
   infoData: ContractInfoApiResponse | null | undefined;
   contractId: string;
+  /** The muxed contract (W...) address that was entered, if any */
+  muxedAddress?: string;
+  /** The muxed ID of `muxedAddress` */
+  muxedId?: string | null;
   backendStatus: "healthy" | "unhealthy";
   buildVerification: BuildAttestation | null | undefined;
   wasmHash: string | null | undefined;
@@ -107,6 +113,15 @@ export const ContractInfo = ({
   };
 
   const INFO_FIELDS: ContractExplorerInfoField[] = [
+    // A muxed contract (W...) address loads its base contract, so show which
+    // contract that is and the muxed ID
+    ...(muxedAddress && muxedId
+      ? [
+          { id: "muxed_address", label: "Muxed address" },
+          { id: "base_contract", label: "Base contract" },
+          { id: "muxed_id", label: "Muxed ID" },
+        ]
+      : []),
     {
       id: "created",
       label: "Created",
@@ -147,6 +162,33 @@ export const ContractInfo = ({
 
   const renderInfoField = (field: ContractExplorerInfoField) => {
     switch (field.id) {
+      case "muxed_address":
+        return (
+          <InfoFieldItem
+            key={field.id}
+            isValueLoaded={isDataLoaded}
+            label={field.label}
+            value={muxedAddress}
+          />
+        );
+      case "base_contract":
+        return (
+          <InfoFieldItem
+            key={field.id}
+            isValueLoaded={isDataLoaded}
+            label={field.label}
+            value={contractId}
+          />
+        );
+      case "muxed_id":
+        return (
+          <InfoFieldItem
+            key={field.id}
+            isValueLoaded={isDataLoaded}
+            label={field.label}
+            value={muxedId}
+          />
+        );
       case "repository":
         return (
           <InfoFieldItem

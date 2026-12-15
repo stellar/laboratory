@@ -21,6 +21,7 @@ import { validate } from "@/validate";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
 import { localStorageSavedContracts } from "@/helpers/localStorageSavedContracts";
 import { buildContractExplorerHref } from "@/helpers/buildContractExplorerHref";
+import { parseContractIdInput } from "@/helpers/parseContractIdInput";
 import { delayedAction } from "@/helpers/delayedAction";
 import { SAC_SPEC } from "@/helpers/sacSpec";
 
@@ -50,12 +51,16 @@ export default function ContractExplorer() {
   const rpcUrl = network.rpcUrl;
   const rpcHeaders = getNetworkHeaders(network, "rpc");
 
+  // A muxed contract (W...) address loads its base contract (C...). The input
+  // and the URL keep the W... address; everything else uses the base contract.
+  const { contractId, muxedId } = parseContractIdInput(contractIdInput);
+
   // Queries run declaratively off the contract ID. A contract already in the
   // cache renders immediately; if its data is older than `staleTime`, it is
   // also refetched in the background. Partial/invalid IDs don't fetch at all.
   // The "Load contract" button refetches even when the cached data is fresh.
   const canLoadContract = Boolean(
-    rpcUrl && contractIdInput && !validate.getContractIdError(contractIdInput),
+    rpcUrl && contractId && !validate.getContractIdError(contractId),
   );
 
   const {
@@ -66,7 +71,7 @@ export default function ContractExplorer() {
     error: contractDataError,
     refetch: fetchContractData,
   } = useGetContractDataFromRpcById({
-    contractId: contractIdInput,
+    contractId,
     rpcUrl,
     headers: rpcHeaders,
     enabled: canLoadContract,
@@ -80,7 +85,7 @@ export default function ContractExplorer() {
     refetch: fetchContractInfo,
   } = useSEContractInfo({
     networkId: network.id,
-    contractId: contractIdInput,
+    contractId,
     enabled: canLoadContract,
   });
 
@@ -163,7 +168,9 @@ export default function ContractExplorer() {
   useEffect(() => {
     if (isContractDataSuccess && contractData) {
       smartContracts.updateExplorerContractId(contractIdInput);
-      trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_LOAD_CONTRACT);
+      trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_LOAD_CONTRACT, {
+        type: muxedId ? "muxed contract" : "contract",
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isContractDataSuccess, contractIdInput]);
@@ -185,19 +192,22 @@ export default function ContractExplorer() {
     resetFetchContractInfo();
     setContractIdInput(value);
 
-    const error = value && validate.getContractIdError(value);
+    const error =
+      value &&
+      validate.getContractIdError(parseContractIdInput(value).contractId);
     setContractIdInputError(error || "");
   };
 
-  // If the entered contract ID matches one saved in localStorage for the
-  // current network, surface its name as a badge next to the label.
+  // If the entered contract ID (or muxed contract address) matches one saved
+  // in localStorage for the current network, surface its name as a badge next
+  // to the label.
   const matchedSavedContract = contractIdInput
     ? localStorageSavedContracts
         .get()
         .find(
           (contract) =>
             contract.network.id === network.id &&
-            contract.contractId === contractIdInput,
+            (contract.muxedAddress || contract.contractId) === contractIdInput,
         )
     : undefined;
 
@@ -214,7 +224,7 @@ export default function ContractExplorer() {
     return invokeContractSpec ? (
       <InvokeContract
         contractSpec={invokeContractSpec}
-        contractId={contractIdInput}
+        contractId={contractId}
         isLoading={isWasmBinaryLoading}
         contractClientError={wasmContractSpecError}
       />
@@ -237,7 +247,9 @@ export default function ContractExplorer() {
     ]);
 
     if (contractDataResult.isSuccess) {
-      trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_LOAD_CONTRACT);
+      trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_LOAD_CONTRACT, {
+        type: muxedId ? "muxed contract" : "contract",
+      });
     }
   };
 
@@ -392,7 +404,9 @@ export default function ContractExplorer() {
               content: (
                 <ContractInfo
                   infoData={contractInfoData}
-                  contractId={contractIdInput}
+                  contractId={contractId}
+                  muxedAddress={muxedId ? contractIdInput : undefined}
+                  muxedId={muxedId}
                   backendStatus={isBackendHealthy ? "healthy" : "unhealthy"}
                   buildVerification={buildVerification}
                   wasmHash={wasmHash}
@@ -424,8 +438,11 @@ export default function ContractExplorer() {
         type="save"
         itemTitle="Smart Contract"
         itemProps={{
-          contractId: contractIdInput,
+          contractId,
+          // Share the entered address, so a muxed contract opens with its
+          // muxed ID
           shareableUrl: `${window.location.origin}${buildContractExplorerHref(contractIdInput)}`,
+          ...(muxedId ? { muxedAddress: contractIdInput, muxedId } : {}),
         }}
         allSavedItems={localStorageSavedContracts.get()}
         isVisible={isSaveModalVisible}

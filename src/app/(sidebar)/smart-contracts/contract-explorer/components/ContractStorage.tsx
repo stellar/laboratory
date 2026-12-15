@@ -317,14 +317,22 @@ export const ContractStorage = ({
             {
               value: (
                 <div className="CodeBox">
-                  <ScValPrettyJson xdrString={vh.key} isReady={isXdrInit} />
+                  <ScValPrettyJson
+                    xdrString={vh.key}
+                    isReady={isXdrInit}
+                    addressLinkSource="contract explorer: storage"
+                  />
                 </div>
               ),
             },
             {
               value: (
                 <div className="CodeBox">
-                  <ScValPrettyJson xdrString={vh.value} isReady={isXdrInit} />
+                  <ScValPrettyJson
+                    xdrString={vh.value}
+                    isReady={isXdrInit}
+                    addressLinkSource="contract explorer: storage"
+                  />
                 </div>
               ),
             },

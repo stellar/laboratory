@@ -403,8 +403,13 @@ export interface SavedTransaction extends LocalStorageSavedItem {
 }
 
 export interface SavedContract extends LocalStorageSavedItem {
+  /** The contract ID (C...). For a muxed contract, its base contract. */
   contractId: string;
   shareableUrl: string;
+  /** Set when a muxed contract (W...) address was saved */
+  muxedAddress?: string;
+  /** The muxed ID of `muxedAddress` */
+  muxedId?: string;
 }
 
 export interface SavedWallet {

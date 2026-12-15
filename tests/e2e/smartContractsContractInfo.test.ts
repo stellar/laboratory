@@ -1,5 +1,6 @@
 import { baseURL } from "../../playwright.config";
 import { test, expect, Page } from "@playwright/test";
+import { encodeMuxedContractAddress } from "@stellar/stellar-sdk";
 import { STELLAR_EXPERT_API } from "@/constants/settings";
 import {
   MOCK_LOCAL_STORAGE,
@@ -90,11 +91,89 @@ test.describe("Smart Contracts: Contract Info", () => {
     await expect(getInfoItem("Creator")).toHaveText(SAVED_ACCOUNT_1);
     await expect(getInfoItem("Contract Storage")).toHaveText("10 entries");
 
+    // A plain contract ID has no muxed details
+    await expect(contractInfoContainer.getByText("Muxed ID")).toBeHidden();
+
     // Clear
     await page.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(contractIdInput).toHaveValue("");
     await expect(loadButton).toBeDisabled();
     await expect(contractInfoContainer).toBeVisible();
+  });
+
+  test("Muxed contract address (W...) loads its base contract and shows the muxed ID", async ({
+    page,
+  }) => {
+    const muxedContractId = encodeMuxedContractAddress(MOCK_CONTRACT_ID, "42");
+
+    await mockRpcRequest({
+      page,
+      rpcMethod: "getLedgerEntries",
+      bodyJsonResponse: MOCK_CONTRACT_INFO_CONTRACT_TYPE_SUCCESS,
+    });
+
+    // Only the base contract (C...) is mocked: Stellar Expert data appears
+    // only if the page asks for the base contract, not the W... address
+    await page.route(
+      `${STELLAR_EXPERT_API}/testnet/contract/${MOCK_CONTRACT_ID}`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(MOCK_CONTRACT_INFO_RESPONSE_SUCCESS),
+        });
+      },
+    );
+
+    const contractIdInput = page.getByLabel("Contract ID");
+
+    // A W... address is a valid input
+    await contractIdInput.fill(muxedContractId);
+    await expect(
+      page.getByText("Invalid contract ID. Please enter a valid contract ID."),
+    ).toBeHidden();
+
+    // A W... with a bad checksum is not
+    const badChar = muxedContractId[10] === "A" ? "B" : "A";
+    await contractIdInput.fill(
+      `${muxedContractId.slice(0, 10)}${badChar}${muxedContractId.slice(11)}`,
+    );
+    await expect(
+      page.getByText("Invalid contract ID. Please enter a valid contract ID."),
+    ).toBeVisible();
+
+    await contractIdInput.fill(muxedContractId);
+
+    const loadButton = page.getByRole("button", { name: "Load contract" });
+    await expect(loadButton).toBeEnabled();
+    await loadButton.click();
+
+    const contractInfoContainer = page.getByTestId("contract-info-container");
+
+    const getInfoItem = (label: string) => {
+      return contractInfoContainer
+        .getByText(label, { exact: true })
+        .locator("+ div");
+    };
+
+    // The muxed address, its base contract and its muxed ID
+    await expect(getInfoItem("Muxed address")).toHaveText(muxedContractId);
+    await expect(getInfoItem("Base contract")).toHaveText(MOCK_CONTRACT_ID);
+    await expect(getInfoItem("Muxed ID")).toHaveText("42");
+
+    // The rest of the info is the base contract's
+    await expect(getInfoItem("Created")).toHaveText(
+      "Tue, Nov 12, 2024, 09:12:56 UTC",
+    );
+    await expect(getInfoItem("Wasm hash")).toHaveText(
+      "a0db88b6da6f83bf1c2c8fafcc8fa9cf9d2abc7f8507d831d086aa2c6ad5fc1b",
+    );
+
+    // The input and the URL keep the W... address
+    await expect(contractIdInput).toHaveValue(muxedContractId);
+    await expect
+      .poll(() => decodeURIComponent(page.url()))
+      .toContain(`contractId=${muxedContractId}`);
   });
 
   test("Response error", async ({ page }) => {
