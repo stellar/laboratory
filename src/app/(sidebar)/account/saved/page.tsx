@@ -235,7 +235,7 @@ const SavedKeypairItem = ({
     network: network!,
     publicKey: publicKey,
     key: { type: "saved" },
-    headers,
+    headers: network ? getNetworkHeaders(network, "rpc") : {},
   });
 
   const {

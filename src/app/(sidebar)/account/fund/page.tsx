@@ -118,7 +118,7 @@ export default function FundAccount() {
     network,
     publicKey: inputPublicKey,
     key: { type: "fund" },
-    headers: getNetworkHeaders(network, "horizon"),
+    headers: getNetworkHeaders(network, "rpc"),
   });
 
   const {

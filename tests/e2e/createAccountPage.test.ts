@@ -1,5 +1,10 @@
 import { baseURL } from "../../playwright.config";
 import { test, expect } from "@playwright/test";
+import { mockRpcRequest } from "./mock/helpers";
+import {
+  MOCK_FRIENDBOT_GET_TX_SUCCESS,
+  MOCK_FRIENDBOT_SUCCESS,
+} from "./mock/friendbot";
 
 test.describe("Create Account Page", () => {
   test.beforeEach(async ({ page }) => {
@@ -15,9 +20,7 @@ test.describe("Create Account Page", () => {
   }) => {
     const buttonContainer = page.getByTestId("createAccount-buttons");
     await expect(buttonContainer.getByText("Generate keypair")).toBeVisible();
-    await expect(
-      buttonContainer.getByText("Fund 10,000 XLM"),
-    ).toBeVisible();
+    await expect(buttonContainer.getByText("Fund 10,000 XLM")).toBeVisible();
   });
 
   test("Test 'Generate keypair' button", async ({ page }) => {
@@ -46,6 +49,13 @@ test.describe("Create Account Page", () => {
 
     await expect(fundButton).toBeEnabled();
 
+    // Mock the RPC tx confirmation that follows the Friendbot call
+    await mockRpcRequest({
+      page,
+      rpcMethod: "getTransaction",
+      bodyJsonResponse: MOCK_FRIENDBOT_GET_TX_SUCCESS,
+    });
+
     // Mock the friendbot api call
     await page.route("**/friendbot.stellar.org/**", async (route) => {
       const url = new URL(route.request().url());
@@ -55,7 +65,7 @@ test.describe("Create Account Page", () => {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify({}),
+          body: JSON.stringify(MOCK_FRIENDBOT_SUCCESS),
         });
       } else {
         await route.abort();
