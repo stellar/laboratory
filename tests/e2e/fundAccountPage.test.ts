@@ -1,6 +1,11 @@
 import { baseURL } from "../../playwright.config";
 import { test, expect } from "@playwright/test";
 import { shortenStellarAddress } from "../../src/helpers/shortenStellarAddress";
+import { mockRpcRequest } from "./mock/helpers";
+import {
+  MOCK_FRIENDBOT_GET_TX_SUCCESS,
+  MOCK_FRIENDBOT_SUCCESS,
+} from "./mock/friendbot";
 
 const TEST_ACCOUNT_PUBLIC_KEY =
   "GBIPXRJY4MRSO7IFGTS7KTJOAC2TUKPBOUDY7BF7NOR6WINCZ7FOBMEH";
@@ -120,12 +125,18 @@ test.describe("[futurenet/testnet] Fund Account Page", () => {
       },
     );
 
-    // Mock the Friendbot API call
+    // Mock the Friendbot API call and the RPC tx confirmation
     await page.route(`*/**/?addr=${TEST_ACCOUNT_PUBLIC_KEY}`, async (route) => {
       await route.fulfill({
         status: 200,
-        contentType: "application/hal+json",
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_FRIENDBOT_SUCCESS),
       });
+    });
+    await mockRpcRequest({
+      page,
+      rpcMethod: "getTransaction",
+      bodyJsonResponse: MOCK_FRIENDBOT_GET_TX_SUCCESS,
     });
 
     // Mock Add Trustline tx API call
@@ -286,12 +297,18 @@ test.describe("[futurenet/testnet] Fund Account Page", () => {
       },
     );
 
-    // Mock the Friendbot API call
+    // Mock the Friendbot API call and the RPC tx confirmation
     await page.route(`*/**/?addr=${TEST_ACCOUNT_PUBLIC_KEY}`, async (route) => {
       await route.fulfill({
         status: 200,
-        contentType: "application/hal+json",
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_FRIENDBOT_SUCCESS),
       });
+    });
+    await mockRpcRequest({
+      page,
+      rpcMethod: "getTransaction",
+      bodyJsonResponse: MOCK_FRIENDBOT_GET_TX_SUCCESS,
     });
 
     const publicKeyInput = page.locator("#fund-public-key-input");
@@ -372,18 +389,24 @@ test.describe("[futurenet/testnet] Fund Account Page", () => {
 
     await expect(
       page.getByText(
-        `Unable to fund ${TEST_ACCOUNT_PUBLICK_KEY_SHORT} on the test network. Details: account already funded to starting balance`,
+        `This account is already funded. Therefore, we are unable to fund ${TEST_ACCOUNT_PUBLICK_KEY_SHORT} on the test network.`,
       ),
     ).toBeVisible();
   });
 
   test("Fund contract ID", async ({ page }) => {
-    // Mock the Friendbot API call
+    // Mock the Friendbot API call and the RPC tx confirmation
     await page.route(`*/**/?addr=${TEST_CONTRACT_ID}`, async (route) => {
       await route.fulfill({
         status: 200,
-        contentType: "application/hal+json",
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_FRIENDBOT_SUCCESS),
       });
+    });
+    await mockRpcRequest({
+      page,
+      rpcMethod: "getTransaction",
+      bodyJsonResponse: MOCK_FRIENDBOT_GET_TX_SUCCESS,
     });
 
     const publicKeyInput = page.locator("#fund-public-key-input");
