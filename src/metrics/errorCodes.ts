@@ -159,8 +159,8 @@ export const getSubmitHorizonErrorCode = (error: unknown): string => {
  * Gets a reason category from a Friendbot error (`useFriendBot`).
  *
  * @param error - Error from `useFriendBot`
- * @returns "already funded", "no rpc", "no friendbot url", "unreachable", or
- *   "failed"
+ * @returns "already funded", "no rpc", "no friendbot url", "unreachable",
+ *   "not confirmed", or "failed"
  */
 export const getFriendbotErrorCode = (error: unknown): FriendbotErrorCode =>
   error instanceof FriendbotError ? error.code : "failed";

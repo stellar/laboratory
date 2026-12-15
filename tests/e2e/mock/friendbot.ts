@@ -1,6 +1,6 @@
 // Real testnet Friendbot funding tx, captured for e2e mocks.
-// rpc.Server.fundAddress() posts to Friendbot, then confirms the returned hash
-// with RPC getTransaction.
+// useFriendBot calls Friendbot, then confirms the returned hash with RPC
+// getTransaction (rpc.Server.pollTransaction()).
 
 export const MOCK_FRIENDBOT_SUCCESS = {
   hash: "3a610323e49fb4d9845272066f3f6ef745dc2f9ba9fd9a1be6dcdc3b0cf16e6d",

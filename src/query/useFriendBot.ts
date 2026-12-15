@@ -2,20 +2,24 @@ import { useQuery } from "@tanstack/react-query";
 import { rpc as StellarRpc } from "@stellar/stellar-sdk";
 
 import { EmptyObj, Network, NetworkHeaders } from "@/types/types";
-import {
-  getFriendbotErrorMessage,
-  isUnconfirmedFundingError,
-} from "@/helpers/getFriendbotErrorMessage";
+import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
 
 /**
- * Friendbot URLs for the preset test networks. Passing them to the SDK skips
- * the extra RPC `getNetwork` call. Custom networks get their Friendbot URL from
- * RPC `getNetwork`.
+ * Friendbot URLs for the preset test networks, so they don't need an RPC
+ * `getNetwork` call. Custom networks get their Friendbot URL from RPC
+ * `getNetwork`.
  */
 const KNOWN_FRIENDBOT_URLS: Record<string, string> = {
   testnet: "https://friendbot.stellar.org/",
   futurenet: "https://friendbot-futurenet.stellar.org/",
 };
+
+/**
+ * How many times to check RPC for the funding transaction, one second apart.
+ * Friendbot only responds once its transaction is final, so RPC normally has it
+ * on the first check; the retries cover an RPC that's a few ledgers behind.
+ */
+const FUNDING_POLL_ATTEMPTS = 10;
 
 /** Reason a Friendbot request failed */
 export type FriendbotErrorCode =
@@ -23,6 +27,7 @@ export type FriendbotErrorCode =
   | "no friendbot url"
   | "unreachable"
   | "already funded"
+  | "not confirmed"
   | "failed";
 
 /**
@@ -40,52 +45,138 @@ export class FriendbotError extends Error {
 }
 
 /**
- * Gets the reason `rpc.Server.fundAddress()` failed.
+ * Checks if a Friendbot error detail says the account already exists.
+ * Friendbot reports this as "account already funded to starting balance";
+ * older versions return a `createAccountAlreadyExist` result code.
  *
- * The SDK throws a plain `Error` in every case: a Friendbot 400 becomes
- * `Error(detail)`, and a request that couldn't be made is rethrown as is.
- *
- * @param error - The error thrown by `fundAddress()`
- * @returns The reason the funding failed
+ * @param detail - `detail` from the Friendbot error response
+ * @returns True if the account is already funded
  */
-const getFundAddressErrorCode = (error: unknown): FriendbotErrorCode => {
-  const message = error instanceof Error ? error.message : "";
+const isAlreadyFundedDetail = (detail: string) =>
+  detail.includes("createAccountAlreadyExist") ||
+  detail.includes("already funded");
 
-  if (
-    message.includes("createAccountAlreadyExist") ||
-    message.toLowerCase().includes("already funded")
-  ) {
-    return "already funded";
+/**
+ * Gets the Friendbot URL for a network: the known URL for Testnet and
+ * Futurenet, or the one RPC `getNetwork` returns.
+ *
+ * @param network - Selected network
+ * @param rpcServer - RPC server of the selected network
+ * @returns Friendbot URL
+ * @throws {FriendbotError} When RPC can't be reached or has no Friendbot URL
+ */
+const getFriendbotUrl = async (
+  network: Network | EmptyObj,
+  rpcServer: StellarRpc.Server,
+): Promise<string> => {
+  const knownUrl = network.id ? KNOWN_FRIENDBOT_URLS[network.id] : undefined;
+
+  if (knownUrl) {
+    return knownUrl;
   }
 
-  if (message.includes("No friendbot URL configured")) {
-    return "no friendbot url";
+  let friendbotUrl: string | undefined;
+
+  try {
+    ({ friendbotUrl } = await rpcServer.getNetwork());
+  } catch {
+    throw new FriendbotError(
+      "unreachable",
+      `Unable to reach the RPC server at ${network.rpcUrl}`,
+    );
   }
 
-  // `fetch` throws a TypeError when the request couldn't be made (network
-  // failure, CORS, bad URL), and the SDK turns a timeout into this message.
-  // Either Friendbot or the RPC server (`getNetwork`, `getTransaction`) can be
-  // the one that's unreachable.
-  if (
-    error instanceof TypeError ||
-    /^timeout of \d+ms exceeded$/.test(message)
-  ) {
-    return "unreachable";
+  if (!friendbotUrl) {
+    throw new FriendbotError(
+      "no friendbot url",
+      "Friendbot isn’t available on this network. The RPC server didn’t return a Friendbot URL.",
+    );
   }
 
-  return "failed";
+  return friendbotUrl;
 };
 
 /**
- * Funds an account (G...) or contract (C...) address with Friendbot, using
- * the SDK's RPC `fundAddress()`. The SDK confirms the funding transaction with
- * RPC `getTransaction`. If that RPC hasn't seen the transaction yet, the
- * query still succeeds, with `null` data, since Friendbot did fund the address.
+ * Asks Friendbot to fund an address.
+ *
+ * No headers are sent: the network headers are for RPC (often an API key) and
+ * must not go to Friendbot.
+ *
+ * @param friendbotUrl - Friendbot URL
+ * @param publicKey - Account or contract to fund
+ * @returns Hash of the funding transaction
+ * @throws {FriendbotError} With a `code` that gives the reason
+ */
+const requestFunding = async (
+  friendbotUrl: string,
+  publicKey: string,
+): Promise<string> => {
+  const shortAddress = shortenStellarAddress(publicKey);
+  const unreachableError = new FriendbotError(
+    "unreachable",
+    `Unable to reach Friendbot server at ${friendbotUrl}`,
+  );
+
+  let response: Response;
+
+  try {
+    response = await fetch(
+      `${friendbotUrl}?addr=${encodeURIComponent(publicKey)}`,
+    );
+  } catch {
+    // `fetch` only throws when the request couldn't be made (network failure,
+    // CORS, bad URL)
+    throw unreachableError;
+  }
+
+  // Friendbot returns JSON (`{ hash, ... }` or `{ status, detail }`), but a
+  // proxy or gateway can return HTML or nothing
+  const body: { hash?: string; status?: number; detail?: string } | undefined =
+    await response.json().catch(() => undefined);
+
+  if (response.ok) {
+    if (!body?.hash) {
+      throw new FriendbotError(
+        "failed",
+        `Unable to fund ${shortAddress} on the test network. Details: Friendbot didn’t return a transaction hash`,
+      );
+    }
+
+    return body.hash;
+  }
+
+  if (body?.status === 0) {
+    throw unreachableError;
+  }
+
+  const detail = body?.detail || `HTTP ${response.status}`;
+
+  if (isAlreadyFundedDetail(detail)) {
+    throw new FriendbotError(
+      "already funded",
+      `This account is already funded. Therefore, we are unable to fund ${shortAddress} on the test network.`,
+    );
+  }
+
+  throw new FriendbotError(
+    "failed",
+    `Unable to fund ${shortAddress} on the test network. Details: ${detail}`,
+  );
+};
+
+/**
+ * Funds an account (G...) or contract (C...) address with Friendbot, then
+ * waits for the selected network's RPC to see the funding transaction.
+ *
+ * Friendbot only returns a hash once its funding transaction succeeded. If RPC
+ * still can't find it after polling, RPC isn't on Friendbot's network (or has
+ * stopped ingesting), so it's reported as `"not confirmed"` rather than as a
+ * success.
  *
  * @param params.network - Selected network
  * @param params.publicKey - Account or contract to fund
- * @param params.headers - Extra RPC request headers
- * @returns The funding transaction, or `null` when RPC hasn't seen it yet
+ * @param params.headers - RPC request headers (not sent to Friendbot)
+ * @returns The funding transaction
  * @throws {FriendbotError} With a `code` that gives the reason
  */
 export const fetchFriendbot = async ({
@@ -96,7 +187,7 @@ export const fetchFriendbot = async ({
   network: Network | EmptyObj;
   publicKey: string;
   headers: NetworkHeaders;
-}): Promise<StellarRpc.Api.GetSuccessfulTransactionResponse | null> => {
+}): Promise<StellarRpc.Api.GetSuccessfulTransactionResponse> => {
   if (!network.rpcUrl) {
     throw new FriendbotError(
       "no rpc",
@@ -104,29 +195,43 @@ export const fetchFriendbot = async ({
     );
   }
 
-  const knownFriendbotUrl = network.id
-    ? KNOWN_FRIENDBOT_URLS[network.id]
-    : undefined;
-
   const rpcServer = new StellarRpc.Server(network.rpcUrl, {
     headers,
     allowHttp: new URL(network.rpcUrl).hostname === "localhost",
   });
 
-  try {
-    return await rpcServer.fundAddress(publicKey, knownFriendbotUrl);
-  } catch (e) {
-    // Friendbot funded the address; this RPC just hasn't caught up yet.
-    // Report success rather than an error.
-    if (isUnconfirmedFundingError(e)) {
-      return null;
-    }
+  const friendbotUrl = await getFriendbotUrl(network, rpcServer);
+  const hash = await requestFunding(friendbotUrl, publicKey);
+  const shortAddress = shortenStellarAddress(publicKey);
 
+  let tx: StellarRpc.Api.GetTransactionResponse;
+
+  try {
+    tx = await rpcServer.pollTransaction(hash, {
+      attempts: FUNDING_POLL_ATTEMPTS,
+    });
+  } catch {
     throw new FriendbotError(
-      getFundAddressErrorCode(e),
-      getFriendbotErrorMessage(e, publicKey),
+      "unreachable",
+      `Friendbot funded ${shortAddress}, but the RPC server at ${network.rpcUrl} couldn’t be reached to confirm it.`,
     );
   }
+
+  if (tx.status === StellarRpc.Api.GetTransactionStatus.SUCCESS) {
+    return tx;
+  }
+
+  if (tx.status === StellarRpc.Api.GetTransactionStatus.NOT_FOUND) {
+    throw new FriendbotError(
+      "not confirmed",
+      `Friendbot funded ${shortAddress}, but the RPC server can’t find the funding transaction. Check that the RPC URL is for the selected network.`,
+    );
+  }
+
+  throw new FriendbotError(
+    "failed",
+    `Unable to fund ${shortAddress} on the test network. Details: transaction status ${tx.status}`,
+  );
 };
 
 /**

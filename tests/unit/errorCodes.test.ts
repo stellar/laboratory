@@ -131,6 +131,7 @@ describe("getFriendbotErrorCode", () => {
     "no friendbot url",
     "unreachable",
     "already funded",
+    "not confirmed",
     "failed",
   ] as const)("returns the %s code", (code) => {
     expect(getFriendbotErrorCode(new FriendbotError(code, "message"))).toBe(
