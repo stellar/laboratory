@@ -1,0 +1,15 @@
+@use "../../styles/utils.scss" as *;
+
+.MlDsaLabel {
+  display: inline-block;
+  margin-left: pxToRem(8px);
+  padding: 0 pxToRem(4px);
+  border: 1px solid var(--sds-clr-gray-06);
+  border-radius: pxToRem(4px);
+  background-color: var(--sds-clr-gray-03);
+  color: var(--sds-clr-gray-11);
+  font-size: pxToRem(11px);
+  line-height: pxToRem(16px);
+  white-space: nowrap;
+  vertical-align: middle;
+}

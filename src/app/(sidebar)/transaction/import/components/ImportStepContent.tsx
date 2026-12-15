@@ -24,6 +24,7 @@ import { Box } from "@/components/layout/Box";
 import { Tabs } from "@/components/Tabs";
 import { XdrPicker } from "@/components/FormElements/XdrPicker";
 import { TextPicker } from "@/components/FormElements/TextPicker";
+import { TransactionSizeIndicator } from "@/components/TransactionSizeIndicator";
 import { PageCard } from "@/components/layout/PageCard";
 
 const MIN_LENGTH_FOR_FULL_WIDTH_FIELD = 30;
@@ -241,6 +242,8 @@ export const ImportStepContent = ({
             </div>
 
             <Box gap="md">
+              <TransactionSizeIndicator xdr={importXdr} />
+
               <Tabs
                 addlClassName="Tab--with-border"
                 tabs={OVERVIEW_TABS}

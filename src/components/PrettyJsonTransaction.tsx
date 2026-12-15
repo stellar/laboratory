@@ -4,9 +4,11 @@ import { useEffect } from "react";
 import { toSafeNumberOrThrow } from "lossless-json";
 
 import { PrettyJson } from "@/components/PrettyJson";
+import { MlDsaLabel } from "@/components/MlDsaLabel";
 import { signatureHint } from "@/helpers/signatureHint";
 import { xdrUtils } from "@/helpers/xdr/utils";
 import { formatAmount } from "@/helpers/formatAmount";
+import { getMlDsaInfoFromSize } from "@/helpers/mlDsa";
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
 
 import { useCheckTxSignatures } from "@/query/useCheckTxSignatures";
@@ -46,6 +48,21 @@ export const PrettyJsonTransaction = ({
     // Signature hint
     if (parentKey === "signatures" && key === "hint") {
       return PrettyJson.renderStringValue({ item: signatureHint(item) });
+    }
+
+    // ML-DSA (CAP-87) keys and signatures are opaque bytes. Their size
+    // identifies the parameter set, even when the XDR doesn't name it.
+    if (key === "bytes" && typeof item === "string") {
+      const mlDsaInfo = getMlDsaInfoFromSize(item.length / 2);
+
+      if (mlDsaInfo) {
+        return (
+          <>
+            {item}
+            <MlDsaLabel info={mlDsaInfo} />
+          </>
+        );
+      }
     }
 
     // Signature check

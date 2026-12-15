@@ -1,17 +1,14 @@
 import { Fragment } from "react";
-import { extractBaseAddress, StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
+import { StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
 import { parse, stringify } from "lossless-json";
 import { v4 as uuidv4 } from "uuid";
 
-import { SdsLink } from "@/components/SdsLink";
-import { STELLAR_EXPERT } from "@/constants/settings";
+import { MlDsaLabel } from "@/components/MlDsaLabel";
+import { StellarAddressLink } from "@/components/StellarAddressLink";
 
 import { useStore } from "@/store/useStore";
-import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
+import { getMlDsaInfoFromSize } from "@/helpers/mlDsa";
 import * as StellarXdr from "@/helpers/StellarXdr";
-import { getStellarExpertNetwork } from "@/helpers/getStellarExpertNetwork";
-import { buildContractExplorerHref } from "@/helpers/buildContractExplorerHref";
-import { getContractIdError } from "@/validate/methods/getContractIdError";
 
 import { AnyObject } from "@/types/types";
 
@@ -59,33 +56,9 @@ export const ScValPrettyJson = ({
     }
   };
 
-  const renderAddress = (value: string) => {
-    const seNetwork = getStellarExpertNetwork(network.id);
-    // A muxed contract (W...) links to its base contract (C...)
-    const isMuxedContract = StrKey.isValidMuxedContract(value);
-    const isContract = isMuxedContract || !getContractIdError(value);
-
-    if (seNetwork) {
-      const params = isContract
-        ? {
-            href: buildContractExplorerHref(
-              isMuxedContract ? extractBaseAddress(value) : value,
-            ),
-            target: "_blank",
-          }
-        : {
-            href: `${STELLAR_EXPERT}/${seNetwork}/account/${value}`,
-          };
-
-      return (
-        <SdsLink {...params} variant="secondary" isUnderline title={value}>
-          {shortenStellarAddress(value)}
-        </SdsLink>
-      );
-    }
-
-    return shortenStellarAddress(value);
-  };
+  const renderAddress = (value: string) => (
+    <StellarAddressLink value={value} networkId={network.id} title={value} />
+  );
 
   const renderPrimitive = ({
     value,
@@ -162,6 +135,30 @@ export const ScValPrettyJson = ({
             {value}
           </Value>
         );
+      case "bytes": {
+        // ML-DSA (CAP-87) keys and signatures are opaque bytes. Their size
+        // identifies the parameter set, even when the XDR doesn't name it.
+        const mlDsaInfo = getMlDsaInfoFromSize(
+          typeof value === "string" ? value.length / 2 : 0,
+        );
+
+        if (!mlDsaInfo) {
+          return isValueOnly ? (
+            value
+          ) : (
+            <Value key={`${type}-${uuidv4()}`} type={type} hasComma={hasComma}>
+              {`${value}`}
+            </Value>
+          );
+        }
+
+        return (
+          <Value key={`${type}-${uuidv4()}`} type={type} hasComma={hasComma}>
+            {`${value}`}
+            <MlDsaLabel info={mlDsaInfo} />
+          </Value>
+        );
+      }
       case "string":
         // Format asset
         if (formatAsset && value?.split(":")?.length === 2) {
@@ -468,7 +465,8 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
       if (
         StrKey.isValidEd25519PublicKey(val) ||
         StrKey.isValidMed25519PublicKey(val) ||
-        StrKey.isValidContract(val)
+        StrKey.isValidContract(val) ||
+        StrKey.isValidMuxedContract(val)
       ) {
         return "address";
       }
@@ -495,29 +493,9 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
     return "unknown";
   };
 
-  const renderAddress = (val: string) => {
-    const seNetwork = getStellarExpertNetwork(network.id);
-    const isContract = !getContractIdError(val);
-
-    if (seNetwork) {
-      const params = isContract
-        ? {
-            href: buildContractExplorerHref(val),
-            target: "_blank",
-          }
-        : {
-            href: `${STELLAR_EXPERT}/${seNetwork}/account/${val}`,
-          };
-
-      return (
-        <SdsLink {...params} variant="secondary" isUnderline title={val}>
-          {shortenStellarAddress(val)}
-        </SdsLink>
-      );
-    }
-
-    return shortenStellarAddress(val);
-  };
+  const renderAddress = (val: string) => (
+    <StellarAddressLink value={val} networkId={network.id} title={val} />
+  );
 
   const renderAssetObject = (asset: any, hasComma: boolean = false) => {
     if (asset?.credit_alphanum4 || asset?.credit_alphanum12) {
@@ -562,11 +540,29 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
     value: val,
     type,
     hasComma = false,
+    key,
   }: {
     value: any;
     type: string;
     hasComma?: boolean;
+    key?: string;
   }) => {
+    // A `bytes` entry holds opaque data. ML-DSA (CAP-87) keys and signatures
+    // are such blobs, and their size identifies the parameter set, even when
+    // the XDR doesn't name the credential type.
+    if (key === "bytes" && typeof val === "string") {
+      const mlDsaInfo = getMlDsaInfoFromSize(val.length / 2);
+
+      if (mlDsaInfo) {
+        return (
+          <Value key={`${type}-${uuidv4()}`} type={type} hasComma={hasComma}>
+            {val}
+            <MlDsaLabel info={mlDsaInfo} />
+          </Value>
+        );
+      }
+    }
+
     switch (type) {
       case "address":
         return (
@@ -629,7 +625,7 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
           {entries.map(([key, val], idx) => (
             <Row key={`obj-${key}-${uuidv4()}`}>
               <Key hasColon={true}>{key}</Key>
-              {renderValue(val, idx !== entries.length - 1)}
+              {renderValue(val, idx !== entries.length - 1, key)}
             </Row>
           ))}
         </Block>
@@ -641,6 +637,7 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
   const renderValue = (
     val: any,
     hasComma: boolean = false,
+    key?: string,
   ): React.ReactNode => {
     const type = getValueType(val);
 
@@ -654,7 +651,7 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
       case "object":
         return renderObject(val, hasComma);
       default:
-        return renderPrimitiveValue({ value: val, type, hasComma });
+        return renderPrimitiveValue({ value: val, type, hasComma, key });
     }
   };
 
