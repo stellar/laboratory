@@ -191,7 +191,7 @@ export const fetchFriendbot = async ({
   if (!network.rpcUrl) {
     throw new FriendbotError(
       "no rpc",
-      "Please use a network that supports RPC",
+      "An RPC URL is required to fund an account. Add one in the network settings (top right corner dropdown).",
     );
   }
 
