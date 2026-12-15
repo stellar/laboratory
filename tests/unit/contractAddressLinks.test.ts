@@ -4,7 +4,10 @@ import {
   MuxedAccount,
 } from "@stellar/stellar-sdk";
 
-import { getStellarAddressLink } from "../../src/helpers/getStellarAddressLink";
+import {
+  getStellarAddressLink,
+  getStellarAddressType,
+} from "../../src/helpers/getStellarAddressLink";
 import { parseContractIdInput } from "../../src/helpers/parseContractIdInput";
 
 const ACCOUNT = "GDVOT2ALMUF3G54RBHNJUEV6LOAZCQQCARHEVNUPKGMVPWFC4PFN33QR";
@@ -15,6 +18,17 @@ const MUXED_ACCOUNT = new MuxedAccount(
   new Account(ACCOUNT, "0"),
   "2",
 ).accountId();
+
+describe("getStellarAddressType", () => {
+  it.each([
+    ["a muxed contract (W...)", MUXED_CONTRACT, "muxed contract"],
+    ["a contract (C...)", CONTRACT, "contract"],
+    ["a muxed account (M...)", MUXED_ACCOUNT, "muxed account"],
+    ["an account (G...)", ACCOUNT, "account"],
+  ])("names %s", (_, value, expected) => {
+    expect(getStellarAddressType(value)).toBe(expected);
+  });
+});
 
 describe("getStellarAddressLink", () => {
   it.each(["testnet", "mainnet", "futurenet", "custom"] as const)(

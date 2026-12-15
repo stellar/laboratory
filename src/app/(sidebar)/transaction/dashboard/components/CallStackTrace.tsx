@@ -407,7 +407,11 @@ const AddressItem = ({
   networkId: NetworkType;
 }) => (
   <span className="CallStackTrace__typedValueItem" data-type="address">
-    <StellarAddressLink value={value} networkId={networkId} />
+    <StellarAddressLink
+      value={value}
+      networkId={networkId}
+      source="dashboard: call stack"
+    />
   </span>
 );
 

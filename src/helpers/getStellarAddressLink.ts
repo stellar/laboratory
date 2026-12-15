@@ -39,3 +39,32 @@ export const getStellarAddressLink = (
       }
     : null;
 };
+
+export type StellarAddressType =
+  | "contract"
+  | "muxed contract"
+  | "account"
+  | "muxed account";
+
+/**
+ * Names the kind of a Stellar address, for analytics.
+ *
+ * @param value - The address (G..., M..., C... or CAP-84 W...)
+ * @returns The address kind. Anything that isn't a contract or a muxed
+ * account counts as an account, as `getStellarAddressLink` links it as one.
+ */
+export const getStellarAddressType = (value: string): StellarAddressType => {
+  if (StrKey.isValidMuxedContract(value)) {
+    return "muxed contract";
+  }
+
+  if (StrKey.isValidContract(value)) {
+    return "contract";
+  }
+
+  if (StrKey.isValidMed25519PublicKey(value)) {
+    return "muxed account";
+  }
+
+  return "account";
+};

@@ -3,7 +3,10 @@ import { StrKey, XdrLargeInt } from "@stellar/stellar-sdk";
 import { parse, stringify } from "lossless-json";
 import { v4 as uuidv4 } from "uuid";
 
-import { StellarAddressLink } from "@/components/StellarAddressLink";
+import {
+  StellarAddressLink,
+  StellarAddressLinkSource,
+} from "@/components/StellarAddressLink";
 
 import { useStore } from "@/store/useStore";
 import * as StellarXdr from "@/helpers/StellarXdr";
@@ -17,11 +20,14 @@ export const ScValPrettyJson = ({
   xdrString,
   json,
   formatAsset,
+  addressLinkSource,
 }: {
   isReady: boolean;
   xdrString?: string;
   json?: AnyObject | null;
   formatAsset?: boolean;
+  /** Where this is shown, for address link click analytics */
+  addressLinkSource: StellarAddressLinkSource;
 }) => {
   const { network } = useStore();
 
@@ -55,7 +61,11 @@ export const ScValPrettyJson = ({
   };
 
   const renderAddress = (value: string) => (
-    <StellarAddressLink value={value} networkId={network.id} />
+    <StellarAddressLink
+      value={value}
+      networkId={network.id}
+      source={addressLinkSource}
+    />
   );
 
   const renderPrimitive = ({
@@ -422,7 +432,14 @@ export const ScValPrettyJson = ({
 // =============================================================================
 // Classic Operations Pretty JSON
 // =============================================================================
-export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
+export const ClassicOpPrettyJson = ({
+  value,
+  addressLinkSource,
+}: {
+  value: any;
+  /** Where this is shown, for address link click analytics */
+  addressLinkSource: StellarAddressLinkSource;
+}) => {
   const { network } = useStore();
 
   const getValueType = (val: any): string => {
@@ -468,7 +485,11 @@ export const ClassicOpPrettyJson = ({ value }: { value: any }) => {
   };
 
   const renderAddress = (val: string) => (
-    <StellarAddressLink value={val} networkId={network.id} />
+    <StellarAddressLink
+      value={val}
+      networkId={network.id}
+      source={addressLinkSource}
+    />
   );
 
   const renderAssetObject = (asset: any, hasComma: boolean = false) => {

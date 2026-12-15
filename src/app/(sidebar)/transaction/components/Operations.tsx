@@ -135,7 +135,10 @@ export const Operations = ({
         ))}
       </Box>
 
-      <ClassicOperationsList operations={visibleOperations} />
+      <ClassicOperationsList
+        operations={visibleOperations}
+        addressLinkSource="import: operations"
+      />
     </Box>
   );
 };

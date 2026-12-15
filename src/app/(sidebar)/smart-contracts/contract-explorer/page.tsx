@@ -168,7 +168,9 @@ export default function ContractExplorer() {
   useEffect(() => {
     if (isContractDataSuccess && contractData) {
       smartContracts.updateExplorerContractId(contractIdInput);
-      trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_LOAD_CONTRACT);
+      trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_LOAD_CONTRACT, {
+        type: muxedId ? "muxed contract" : "contract",
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isContractDataSuccess, contractIdInput]);
@@ -245,7 +247,9 @@ export default function ContractExplorer() {
     ]);
 
     if (contractDataResult.isSuccess) {
-      trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_LOAD_CONTRACT);
+      trackEvent(TrackingEvent.SMART_CONTRACTS_EXPLORER_LOAD_CONTRACT, {
+        type: muxedId ? "muxed contract" : "contract",
+      });
     }
   };
 

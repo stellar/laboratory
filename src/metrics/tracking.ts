@@ -97,6 +97,7 @@ export enum TrackingEvent {
   NETWORK_SWITCH = "network: switch",
   THEME_SET = "theme set",
   WALLET_KIT_SELECTED = "wallet kit selected",
+  ADDRESS_LINK_CLICK = "address link: click",
   // Home
   HOME_TOP_BTN = "home: top btn",
   HOME_START_BUILDING = "home: start building",
