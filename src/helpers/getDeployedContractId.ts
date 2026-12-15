@@ -1,4 +1,4 @@
-import { Address, xdr } from "@stellar/stellar-sdk";
+import { Address, StrKey, xdr } from "@stellar/stellar-sdk";
 
 /**
  * Returns the contract ID of a contract created by a deploy transaction.
@@ -18,7 +18,7 @@ export const getDeployedContractId = (
   try {
     const contractId = Address.fromScVal(returnValue).toString();
 
-    return contractId.startsWith("C") ? contractId : null;
+    return StrKey.isValidContract(contractId) ? contractId : null;
   } catch {
     return null;
   }
