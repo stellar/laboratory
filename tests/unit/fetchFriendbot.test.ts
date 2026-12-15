@@ -71,6 +71,18 @@ describe("fetchFriendbot", () => {
     expect(fundAddress).toHaveBeenCalledWith(PUBLIC_KEY, undefined);
   });
 
+  it("succeeds without the transaction when RPC hasn't seen it yet", async () => {
+    fundAddress.mockRejectedValue(
+      new Error(
+        `Funding address ${PUBLIC_KEY} failed: transaction status NOT_FOUND`,
+      ),
+    );
+
+    await expect(
+      fetchFriendbot({ network: TESTNET, publicKey: PUBLIC_KEY, headers: {} }),
+    ).resolves.toBeNull();
+  });
+
   it("requires RPC", async () => {
     const error = await getError({ ...TESTNET, rpcUrl: "" });
 

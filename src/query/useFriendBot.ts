@@ -2,7 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { rpc as StellarRpc } from "@stellar/stellar-sdk";
 
 import { EmptyObj, Network, NetworkHeaders } from "@/types/types";
-import { getFriendbotErrorMessage } from "@/helpers/getFriendbotErrorMessage";
+import {
+  getFriendbotErrorMessage,
+  isUnconfirmedFundingError,
+} from "@/helpers/getFriendbotErrorMessage";
 
 /**
  * Friendbot URLs for the preset test networks. Passing them to the SDK skips
@@ -76,12 +79,13 @@ const getFundAddressErrorCode = (error: unknown): FriendbotErrorCode => {
 /**
  * Funds an account (G...) or contract (C...) address with Friendbot, using
  * the SDK's RPC `fundAddress()`. The SDK confirms the funding transaction with
- * RPC `getTransaction`.
+ * RPC `getTransaction`. If that RPC hasn't seen the transaction yet, the
+ * query still succeeds, with `null` data, since Friendbot did fund the address.
  *
  * @param params.network - Selected network
  * @param params.publicKey - Account or contract to fund
  * @param params.headers - Extra RPC request headers
- * @returns The funding transaction
+ * @returns The funding transaction, or `null` when RPC hasn't seen it yet
  * @throws {FriendbotError} With a `code` that gives the reason
  */
 export const fetchFriendbot = async ({
@@ -92,7 +96,7 @@ export const fetchFriendbot = async ({
   network: Network | EmptyObj;
   publicKey: string;
   headers: NetworkHeaders;
-}): Promise<StellarRpc.Api.GetSuccessfulTransactionResponse> => {
+}): Promise<StellarRpc.Api.GetSuccessfulTransactionResponse | null> => {
   if (!network.rpcUrl) {
     throw new FriendbotError(
       "no rpc",
@@ -112,6 +116,12 @@ export const fetchFriendbot = async ({
   try {
     return await rpcServer.fundAddress(publicKey, knownFriendbotUrl);
   } catch (e) {
+    // Friendbot funded the address; this RPC just hasn't caught up yet.
+    // Report success rather than an error.
+    if (isUnconfirmedFundingError(e)) {
+      return null;
+    }
+
     throw new FriendbotError(
       getFundAddressErrorCode(e),
       getFriendbotErrorMessage(e, publicKey),

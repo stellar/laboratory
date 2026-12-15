@@ -1,6 +1,22 @@
 import { shortenStellarAddress } from "@/helpers/shortenStellarAddress";
 
 /**
+ * Checks if `rpc.Server.fundAddress()` failed only because RPC hasn't seen the
+ * funding transaction yet.
+ *
+ * Friendbot responds only once its funding transaction is final. The SDK then
+ * checks it with a single RPC `getTransaction` call, with no retry. NOT_FOUND
+ * means this RPC hasn't ingested that ledger yet (it lags behind the node
+ * Friendbot used), not that the funding failed.
+ *
+ * @param error - The error thrown while funding.
+ * @returns True if Friendbot funded the address and only the RPC check failed.
+ */
+export const isUnconfirmedFundingError = (error: unknown): boolean =>
+  error instanceof Error &&
+  error.message.includes("transaction status NOT_FOUND");
+
+/**
  * Turns an error thrown by `rpc.Server.fundAddress()` into a user-facing
  * message.
  *
