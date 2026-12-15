@@ -125,13 +125,15 @@ export default function ContractExplorer() {
   const { spec: wasmContractSpec, error: wasmContractSpecError } =
     useContractSpecFromWasm(wasmBinary);
 
+  // The Wasm download and the GitHub attestation are only needed for the build
+  // verification, so they get their own pending state instead of holding back
+  // the whole panel. The info card only needs the contract data and the Stellar
+  // Expert info, and the Wasm hash comes from the contract instance.
+  const isBuildInfoLoading = isWasmBinaryLoading || isAttestationLoading;
+
   // `isLoading` is only true while there is no data yet. Background refetches
   // of cached data must not replace the rendered contract with a loader.
-  const isInitialLoading =
-    isContractDataLoading ||
-    isContractInfoLoading ||
-    isWasmBinaryLoading ||
-    isAttestationLoading;
+  const isInitialLoading = isContractDataLoading || isContractInfoLoading;
   const isFetching =
     isInitialLoading || isContractDataFetching || isContractInfoFetching;
 
@@ -398,6 +400,7 @@ export default function ContractExplorer() {
                   wasmHash={wasmHash}
                   wasmBinary={wasmBinary}
                   isWasmBinaryLoading={isWasmBinaryLoading}
+                  isBuildInfoLoading={isBuildInfoLoading}
                   wasmBinaryError={wasmBinaryError}
                   network={network}
                   isLoading={isInitialLoading || isBackendHealthLoading}
