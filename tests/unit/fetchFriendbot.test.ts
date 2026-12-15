@@ -98,7 +98,9 @@ describe("fetchFriendbot", () => {
 
     expect(error).toBeInstanceOf(FriendbotError);
     expect(error.code).toBe("no rpc");
-    expect(error.message).toBe("Please use a network that supports RPC");
+    expect(error.message).toBe(
+      "An RPC URL is required to fund an account. Add one in the network settings (top right corner dropdown).",
+    );
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
