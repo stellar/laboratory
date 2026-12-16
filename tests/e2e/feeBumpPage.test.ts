@@ -89,6 +89,26 @@ test.describe("Fee Bump Page", () => {
       await expect(page.getByLabel("Base64 encoded XDR")).toHaveText(MOCK_XDR);
     });
   });
+
+  test("Maximum fee includes the inner Soroban resource fee", async ({
+    page,
+  }) => {
+    await page
+      .getByLabel("Fee-paying account")
+      .fill("GA46LGGOLXJY5OSX6N4LHV4MWDFXNGLK76I4NDNKKYAXRRSKI5AJGMXG");
+    await page.getByLabel("Base64 encoded XDR").fill(MOCK_SOROBAN_INNER_XDR);
+    await page.getByLabel("Base Fee").fill(BASE_FEE);
+
+    // Base fee 100 x (1 operation + 1) + resource fee 10000000
+    await expect(page.getByLabel("Maximum fee")).toHaveValue(
+      "10000200 stroops (1.00002 XLM)",
+    );
+    await expect(
+      page.getByText(
+        "Includes the inner transaction's resource fee of 10000000 stroops (1 XLM)",
+      ),
+    ).toBeVisible();
+  });
 });
 
 // =============================================================================
@@ -96,4 +116,8 @@ test.describe("Fee Bump Page", () => {
 // =============================================================================
 const MOCK_XDR =
   "AAAABQAAAAA55ZjOXdOOulfzeLPXjLDLdplq/5HGjapWAXjGSkdAkwAAAAAAAADIAAAAAgAAAAA55ZjOXdOOulfzeLPXjLDLdplq/5HGjapWAXjGSkdAkwAAAGQADQioAAAAAQAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAC7OH53UcxOpgzL8V6oMoe/fz8QrTsG/TE1hHiDWv0K/AAAAAJUC+QAAAAAAAAAAAAAAAAAAAAAAA==";
+// Testnet inner transaction with one ExtendFootprintTtl operation and a
+// declared resource fee of 10000000 stroops (1 XLM)
+const MOCK_SOROBAN_INNER_XDR =
+  "AAAAAgAAAADoM8NU3tAi6JAjCnNVWh952Uij7zLQ3V4lz56zUz3ekACYluQAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAGQAAAAAAAAPoAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmJaAAAAAAVM93pAAAABARxWCMsb/ExYP3KNXTNOoYPBRst4Jel0wb++VY/qyR1VT9Rh+i1eXNFFk5ZUeA+au1yPOjAoNDEGqJAv4RggWBw==";
 const BASE_FEE = "100";
