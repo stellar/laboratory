@@ -27,11 +27,15 @@ test.describe("Fee Bump Page", () => {
     });
 
     test("Base Fee validation + Success", async ({ page }) => {
+      // Base fee not filled in yet
+      await expect(page.getByLabel("Maximum fee")).toBeHidden();
+
       await page.getByLabel("Base Fee").fill("10");
 
       await expect(
         page.getByText("Invalid baseFee, it should be at least 100 stroops."),
       ).toBeVisible();
+      await expect(page.getByLabel("Maximum fee")).toBeHidden();
 
       await page.getByLabel("Base Fee").fill(BASE_FEE);
 
@@ -42,11 +46,16 @@ test.describe("Fee Bump Page", () => {
       await expect(successCard.getByText("XDR:").locator("+ div")).toHaveText(
         MOCK_XDR,
       );
+      await expect(page.getByLabel("Maximum fee")).toHaveValue(
+        "200 stroops (0.00002 XLM)",
+      );
+      await expect(page.getByLabel("Maximum fee")).toBeDisabled();
 
       // Clear
       await page.getByTestId("clear-all-button").click();
       await page.getByText("Clear all").click();
       await expect(successCard).toBeHidden();
+      await expect(page.getByLabel("Maximum fee")).toBeHidden();
     });
 
     test("Advance to Sign step", async ({ page }) => {

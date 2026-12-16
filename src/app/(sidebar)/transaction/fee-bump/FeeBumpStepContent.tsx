@@ -23,6 +23,7 @@ import { SdsLink } from "@/components/SdsLink";
 
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
+import { FeeBumpMaxFeeField } from "./FeeBumpMaxFeeField";
 import { OperationNamesFromXdr } from "./OperationNamesFromXdr";
 
 /**
@@ -195,20 +196,29 @@ export const FeeBumpStepContent = ({
             }}
             note={
               <>
-                The{" "}
-                <SdsLink href="https://developers.stellar.org/docs/learn/fundamentals/fees-resource-limits-metering">
-                  network base fee
+                The base inclusion fee is 100 stroops (0.00001 lumens), the
+                network minimum. For real-time inclusion fees, see{" "}
+                <SdsLink href="https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getFeeStats">
+                  getFeeStats
                 </SdsLink>{" "}
-                is currently set to 100 stroops (0.00001 lumens). Based on
-                current network activity, we suggest setting it to 100 stroops.
-                Final transaction fee is equal to base fee times number of
-                operations in this transaction.
+                from the RPC. To learn more about fees, see{" "}
+                <SdsLink href="https://developers.stellar.org/docs/learn/fundamentals/fees-resource-limits-metering">
+                  Fees & Metering
+                </SdsLink>
+                .
               </>
             }
             infoLink="https://developers.stellar.org/docs/learn/glossary#base-fee"
           />
         </Box>
       </PageCard>
+
+      {!buildError && feeBumpedTx?.xdr ? (
+        <FeeBumpMaxFeeField
+          xdr={feeBumpedTx.xdr}
+          networkPassphrase={network.passphrase}
+        />
+      ) : null}
 
       {buildError ? (
         <Notification variant="error" title="Fee bump error">
