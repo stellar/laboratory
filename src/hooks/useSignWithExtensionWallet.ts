@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
+import { StellarWalletsKit } from "@stellar-wallets-kit/kit";
 
 import { WalletKitContext } from "@/components/WalletKit/WalletKitContextProvider";
 import { getWalletKitNetwork } from "@/helpers/getWalletKitNetwork";

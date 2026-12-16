@@ -1,7 +1,7 @@
 import type {
   WalletConnectModule,
   WalletConnectTargetChain,
-} from "@creit.tech/stellar-wallets-kit/modules/wallet-connect";
+} from "@stellar-wallets-kit/kit/modules/wallet-connect";
 
 import { getPublicResourcePath } from "@/helpers/getPublicResourcePath";
 import { NetworkType } from "@/types/types";
@@ -54,19 +54,34 @@ type LoadedWalletConnect = {
  */
 let loadedWalletConnect: Promise<LoadedWalletConnect> | undefined;
 
-/** How long to wait for the sign client, which the module creates async. */
+/** How long to wait for the sign client and Reown modal to start. */
 const SIGN_CLIENT_READY_TIMEOUT_MS = 4000;
 
-const waitForSignClient = async (
+/**
+ * Starts the module's sign client and Reown modal, and resolves `true` once
+ * both are ready, or `false` if that fails or takes too long.
+ *
+ * The module creates neither in its constructor: they're started lazily, by
+ * `isAvailable()` or the first wallet call. Starting them is idempotent, so
+ * calling this again after the kit has disposed the module (which happens when
+ * it's dropped from the module list on re-init) starts a fresh sign client.
+ * The timeout only bounds how long the caller waits — startup carries on in
+ * the background, so a slow start still finishes for the next attempt.
+ */
+const startSignClient = async (
   loaded: WalletConnectModule,
 ): Promise<boolean> => {
-  const deadline = Date.now() + SIGN_CLIENT_READY_TIMEOUT_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  while (!loaded.signClient && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), SIGN_CLIENT_READY_TIMEOUT_MS);
+  });
+
+  try {
+    return await Promise.race([loaded.isAvailable(), timeout]);
+  } finally {
+    clearTimeout(timer);
   }
-
-  return Boolean(loaded.signClient);
 };
 
 const importAndCreate = async (
@@ -81,8 +96,9 @@ const importAndCreate = async (
       ? WalletConnectTargetChain.PUBLIC
       : WalletConnectTargetChain.TESTNET;
 
-  // Constructing the module starts a sign client (which opens a relay
-  // websocket) and a Reown modal, so this must happen exactly once.
+  // Created exactly once: each instance starts its own sign client (which opens
+  // a relay websocket) and Reown modal on first use, and two on one relay
+  // break pairing.
   const walletConnectModule = new LabWalletConnectModule({
     projectId: PROJECT_ID,
     metadata: {
@@ -127,14 +143,15 @@ export const loadWalletConnectModule = async ({
 
   const { walletConnectModule, chainFor } = await loadedWalletConnect;
 
-  // The kit's `isAvailable()` is just `!!signClient && !!modal`, and the module
-  // assigns `signClient` asynchronously in its constructor. Callers here open
-  // the wallet modal right after this resolves, and the kit snapshots
-  // availability at that moment — so without waiting, WalletConnect is listed
-  // as unavailable with an "Install" link that sends the user to
+  // The module starts its sign client lazily, inside `isAvailable()`. Callers
+  // here open the wallet modal right after this resolves, and the kit gives
+  // each module's `isAvailable()` only about a second when it builds the wallet
+  // list — less than the sign client can take to load and connect. Starting it
+  // now means it's ready by then; otherwise WalletConnect is listed as
+  // unavailable with an "Install" link that sends the user to
   // walletconnect.com. Returns either way: a module that's merely slow to
   // initialise should still be registered for the next attempt.
-  await waitForSignClient(walletConnectModule);
+  await startSignClient(walletConnectModule);
 
   // Network and theme can change after the module exists, so keep them in sync
   // on the one instance instead of rebuilding it. Note that `allowedChains`
@@ -142,7 +159,8 @@ export const loadWalletConnectModule = async ({
   // wallet has already approved, which is why `ConnectWallet` ends the session
   // when the network changes.
   walletConnectModule.wcParams.allowedChains = [chainFor(networkId)];
-  walletConnectModule.modal.setThemeMode(isDarkTheme ? "dark" : "light");
+  // The Reown modal only exists once the sign client has started.
+  walletConnectModule.modal?.setThemeMode(isDarkTheme ? "dark" : "light");
 
   return walletConnectModule;
 };
@@ -171,7 +189,7 @@ export const hasLiveWalletConnectSession = async ({
   try {
     const { walletConnectModule, chainFor } = await loadedWalletConnect;
 
-    if (!(await waitForSignClient(walletConnectModule))) {
+    if (!(await startSignClient(walletConnectModule))) {
       return false;
     }
 

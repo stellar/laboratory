@@ -36,7 +36,10 @@ describe("isValidUrl", () => {
     expect(isValidUrl("https://www.mycactus.com")).toBe(false);
     expect(isValidUrl("https://xbull.app")).toBe(false);
     expect(isValidUrl("https://wallet.xbull.app")).toBe(false);
+    expect(isValidUrl("https://wallet.xbull.io")).toBe(false);
     expect(isValidUrl("https://freighter.app")).toBe(false);
+    expect(isValidUrl("https://varialwallet.com")).toBe(false);
+    expect(isValidUrl("https://metamask.io")).toBe(false);
     expect(isValidUrl("https://lobstr.co")).toBe(false);
     expect(isValidUrl("https://rabet.io")).toBe(false);
     expect(isValidUrl("https://hanawallet.io")).toBe(false);

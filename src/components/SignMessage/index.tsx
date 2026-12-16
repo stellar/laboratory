@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext } from "react";
-import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
+import { StellarWalletsKit } from "@stellar-wallets-kit/kit";
 
 import { SignShell, SignActionResult } from "@/components/SignShell";
 import { WalletKitContext } from "@/components/WalletKit/WalletKitContextProvider";

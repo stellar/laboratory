@@ -8,11 +8,12 @@ jest.mock("@/components/WalletKit/labWalletConnectModule", () => ({
     PUBLIC: "stellar:pubnet",
     TESTNET: "stellar:testnet",
   },
-  // `signClient` is truthy so `waitForSignClient` resolves without polling.
+  // The kit's module starts its sign client and Reown modal lazily, inside
+  // `isAvailable()`; this stand-in reports them ready straight away.
   LabWalletConnectModule: jest.fn(() => ({
     wcParams: {} as { allowedChains?: string[] },
     modal: { setThemeMode: jest.fn() },
-    signClient: {},
+    isAvailable: jest.fn().mockResolvedValue(true),
   })),
 }));
 
@@ -66,6 +67,19 @@ describe("loadWalletConnectModule", () => {
     expect(first).toBe(second);
   });
 
+  it("starts the sign client before resolving", async () => {
+    const { loadWalletConnectModule } = await loadFreshModules();
+
+    const loaded = await loadWalletConnectModule({
+      networkId: "testnet",
+      isDarkTheme: false,
+    });
+
+    // The kit gives `isAvailable()` about a second when it opens the wallet
+    // list, which isn't enough to start a sign client from cold.
+    expect(loaded?.isAvailable).toHaveBeenCalled();
+  });
+
   it("re-syncs chain and theme onto the cached instance", async () => {
     const { loadWalletConnectModule } = await loadFreshModules();
 
@@ -75,7 +89,7 @@ describe("loadWalletConnectModule", () => {
     });
 
     expect(mainnet?.wcParams.allowedChains).toEqual(["stellar:pubnet"]);
-    expect(mainnet?.modal.setThemeMode).toHaveBeenCalledWith("dark");
+    expect(mainnet?.modal?.setThemeMode).toHaveBeenCalledWith("dark");
 
     const testnet = await loadWalletConnectModule({
       networkId: "testnet",
@@ -85,7 +99,7 @@ describe("loadWalletConnectModule", () => {
     // Same instance, updated in place rather than rebuilt.
     expect(testnet).toBe(mainnet);
     expect(testnet?.wcParams.allowedChains).toEqual(["stellar:testnet"]);
-    expect(testnet?.modal.setThemeMode).toHaveBeenLastCalledWith("light");
+    expect(testnet?.modal?.setThemeMode).toHaveBeenLastCalledWith("light");
   });
 
   it("clears the cache after a failure so a later call retries", async () => {
