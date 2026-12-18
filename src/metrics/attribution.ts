@@ -1,4 +1,5 @@
-// Campaign attribution (e.g. links from the NeevAI chat) for Amplitude events.
+// Campaign attribution (e.g. links from ChatGPT, which add
+// `utm_source=chatgpt.com`) for Amplitude events.
 // UTM params only exist on the landing URL: every in-app link is rebuilt from
 // the `$=` store state, so they are gone after the first navigation. We keep
 // them in sessionStorage so later events in the same tab are still attributed,
