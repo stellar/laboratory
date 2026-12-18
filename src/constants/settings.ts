@@ -136,6 +136,10 @@ export const OPERATION_TRUSTLINE_CLEAR_FLAGS = [
 export const GITHUB_URL = "https://github.com/stellar/laboratory";
 export const STELLAR_EXPERT = "https://stellar.expert/explorer";
 export const STELLAR_EXPERT_API = "https://api.stellar.expert/explorer";
+// Mainnet assets SDF tracks, maintained by the data team
+// (https://github.com/stellar/stellar-asset-list)
+export const STELLAR_ASSET_LIST_URL =
+  "https://assets.stellar.org/assetlist.json";
 
 // TOKENS
 export const USDC_TESTNET_ISSUER =

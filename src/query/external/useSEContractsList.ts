@@ -37,11 +37,29 @@ export const useSEContractsList = ({
         params.append("cursor", cursor);
       }
 
+      const unavailableMessage =
+        "Stellar.Expert is unavailable right now, so the recent contracts list can’t be loaded.";
+
+      let response: Response;
+
       try {
-        const response = await fetch(
+        response = await fetch(
           `${STELLAR_EXPERT_API}/${network}/contract?${params.toString()}`,
         );
+      } catch {
+        // fetch() only rejects on a network error. Stellar.Expert sometimes
+        // blocks requests with a 403 that has no CORS header, which the
+        // browser reports only as "Failed to fetch".
+        throw unavailableMessage;
+      }
 
+      // Stellar.Expert asks for an x402 payment for Mainnet requests from
+      // sites it doesn't allowlist (localhost and preview deploys)
+      if (response.status === 402) {
+        throw unavailableMessage;
+      }
+
+      try {
         const responseJson = await response.json();
 
         if (responseJson.error) {
