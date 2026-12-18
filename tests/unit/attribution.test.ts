@@ -5,13 +5,13 @@ import {
   getUtmParams,
 } from "@/metrics/attribution";
 
-const UTM = "utm_source=neevai&utm_medium=chat&utm_campaign=stellar-lab-chat";
+const UTM = "utm_source=partner&utm_medium=email&utm_campaign=spring-launch";
 const STATE = "$=network$id=testnet&label=Testnet;;";
 
-const NEEVAI = {
-  utm_source: "neevai",
-  utm_medium: "chat",
-  utm_campaign: "stellar-lab-chat",
+const UTM_PARAMS = {
+  utm_source: "partner",
+  utm_medium: "email",
+  utm_campaign: "spring-launch",
 };
 
 const createStorage = () => {
@@ -39,33 +39,33 @@ afterEach(() => {
 
 describe("getUtmParams", () => {
   it("reads UTM params", () => {
-    expect(getUtmParams(`?${UTM}`)).toEqual(NEEVAI);
+    expect(getUtmParams(`?${UTM}`)).toEqual(UTM_PARAMS);
   });
 
   it("reads UTM params before or after the store state", () => {
-    expect(getUtmParams(`?${UTM}&${STATE}`)).toEqual(NEEVAI);
-    expect(getUtmParams(`?${STATE}&${UTM}`)).toEqual(NEEVAI);
+    expect(getUtmParams(`?${UTM}&${STATE}`)).toEqual(UTM_PARAMS);
+    expect(getUtmParams(`?${STATE}&${UTM}`)).toEqual(UTM_PARAMS);
   });
 
   it("returns null without utm_source", () => {
     expect(getUtmParams("")).toBeNull();
     expect(getUtmParams(`?${STATE}`)).toBeNull();
-    expect(getUtmParams("?utm_medium=chat&utm_campaign=x")).toBeNull();
+    expect(getUtmParams("?utm_medium=email&utm_campaign=x")).toBeNull();
     expect(getUtmParams("?utm_source=%20%20")).toBeNull();
   });
 
   it("keeps only known UTM params", () => {
     expect(
-      getUtmParams("?utm_source=neevai&utm_term=secret&utm_content=x&foo=bar"),
-    ).toEqual({ utm_source: "neevai" });
+      getUtmParams("?utm_source=partner&utm_term=secret&utm_content=x&foo=bar"),
+    ).toEqual({ utm_source: "partner" });
   });
 
   it("trims and caps values", () => {
     const long = "a".repeat(300);
 
     expect(
-      getUtmParams(`?utm_source=%20neevai%20&utm_campaign=${long}`),
-    ).toEqual({ utm_source: "neevai", utm_campaign: "a".repeat(100) });
+      getUtmParams(`?utm_source=%20partner%20&utm_campaign=${long}`),
+    ).toEqual({ utm_source: "partner", utm_campaign: "a".repeat(100) });
   });
 });
 
@@ -74,7 +74,7 @@ describe("captureAttribution", () => {
     captureAttribution(`?${UTM}&${STATE}`, "/network-limits");
 
     expect(JSON.parse(storage.data[ATTRIBUTION_STORAGE_KEY])).toEqual({
-      ...NEEVAI,
+      ...UTM_PARAMS,
       landing_path: "/network-limits",
     });
   });
@@ -84,7 +84,7 @@ describe("captureAttribution", () => {
     captureAttribution(`?${STATE}`, "/xdr/view");
 
     expect(getAttribution()).toEqual({
-      ...NEEVAI,
+      ...UTM_PARAMS,
       landing_path: "/network-limits",
     });
   });
@@ -119,17 +119,17 @@ describe("getAttribution", () => {
     storage.setItem(ATTRIBUTION_STORAGE_KEY, "{not json");
     expect(getAttribution()).toEqual({});
 
-    storage.setItem(ATTRIBUTION_STORAGE_KEY, '"neevai"');
+    storage.setItem(ATTRIBUTION_STORAGE_KEY, '"partner"');
     expect(getAttribution()).toEqual({});
   });
 
   it("drops unknown and non-string fields", () => {
     storage.setItem(
       ATTRIBUTION_STORAGE_KEY,
-      JSON.stringify({ utm_source: "neevai", utm_medium: 1, network: "x" }),
+      JSON.stringify({ utm_source: "partner", utm_medium: 1, network: "x" }),
     );
 
-    expect(getAttribution()).toEqual({ utm_source: "neevai" });
+    expect(getAttribution()).toEqual({ utm_source: "partner" });
   });
 
   it("returns an empty object when storage is unavailable", () => {

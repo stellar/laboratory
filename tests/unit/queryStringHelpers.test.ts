@@ -6,7 +6,7 @@ import { shareableUrl } from "@/helpers/shareableUrl";
 import { Routes } from "@/constants/routes";
 import { createStore } from "@/store/createStore";
 
-const UTM = "utm_source=neevai&utm_medium=chat&utm_campaign=stellar-lab-chat";
+const UTM = "utm_source=partner&utm_medium=email&utm_campaign=spring-launch";
 
 const network = {
   id: "futurenet",

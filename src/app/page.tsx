@@ -4,7 +4,6 @@ import { Heading, Link, Logo, Text } from "@stellar/design-system";
 
 import { SdsLink } from "@/components/SdsLink";
 import { Box } from "@/components/layout/Box";
-import { AskInput } from "@/components/Home/AskInput";
 import { SectionHeader } from "@/components/Home/SectionHeader";
 import { StartBuilding } from "@/components/Home/StartBuilding";
 import { ExploreInspect } from "@/components/Home/ExploreInspect";
@@ -20,21 +19,17 @@ import "@/styles/home.scss";
 export default function Introduction() {
   return (
     <div className="Lab__home" data-no-padding="true">
-      {/* 96px between the hero block and the first section */}
-      <Box gap="custom" customValue="96px" addlClassName="Lab__home__column">
-        <Box gap="custom" customValue="40px" addlClassName="Lab__home__hero">
-          <Box gap="lg">
-            <Heading as="h1" size="md" weight="medium">
-              Simulate, analyze, and explore — all in one place
-            </Heading>
+      {/* 64px between the hero block and the first section */}
+      <Box gap="custom" customValue="64px" addlClassName="Lab__home__column">
+        <Box gap="lg" addlClassName="Lab__home__hero">
+          <Heading as="h1" size="md" weight="medium">
+            Simulate, analyze, and explore — all in one place
+          </Heading>
 
-            <Text as="p" size="md" addlClassName="Lab__home__hero__subtitle">
-              Everything you need to build and test on Stellar, right in your
-              browser.
-            </Text>
-          </Box>
-
-          <AskInput />
+          <Text as="p" size="md" addlClassName="Lab__home__hero__subtitle">
+            Everything you need to build and test on Stellar, right in your
+            browser.
+          </Text>
         </Box>
 
         <Box gap="custom" customValue="40px">

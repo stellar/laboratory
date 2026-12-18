@@ -30,9 +30,9 @@ afterEach(() => {
 
 describe("trackEvent", () => {
   it("adds the network and saved attribution", () => {
-    setWindow("?utm_source=neevai&$=network$id=futurenet;;", {
-      utm_source: "neevai",
-      utm_medium: "chat",
+    setWindow("?utm_source=partner&$=network$id=futurenet;;", {
+      utm_source: "partner",
+      utm_medium: "email",
       landing_path: "/",
     });
 
@@ -40,8 +40,8 @@ describe("trackEvent", () => {
 
     expect(amplitude.track).toHaveBeenCalledWith("page view", {
       network: "futurenet",
-      utm_source: "neevai",
-      utm_medium: "chat",
+      utm_source: "partner",
+      utm_medium: "email",
       landing_path: "/",
       path: "/xdr/view",
     });
@@ -59,7 +59,7 @@ describe("trackEvent", () => {
   });
 
   it("lets event properties override attribution", () => {
-    setWindow("", { utm_source: "neevai" });
+    setWindow("", { utm_source: "partner" });
 
     trackEvent(TrackingEvent.HOME_TOP_BTN, { utm_source: "explicit" });
 
@@ -70,7 +70,7 @@ describe("trackEvent", () => {
   });
 
   it("doesn't track when tracking is disabled", () => {
-    setWindow("", { utm_source: "neevai" });
+    setWindow("", { utm_source: "partner" });
     (global as any).window.__STELLAR_TRACKING_ENABLED__ = false;
 
     trackEvent(TrackingEvent.PAGE_VIEW, { path: "/" });
