@@ -137,7 +137,13 @@ export const DataTable = <T extends AnyObject>({
   // Hide loader when processed data is done
   useEffect(() => {
     setIsUpdating(false);
-    setTotalPageCount(Math.ceil(processedData.length / pageSize));
+
+    const pageCount = Math.ceil(processedData.length / pageSize);
+    setTotalPageCount(pageCount);
+
+    // Go back to the first page when the data shrinks (for example, when the
+    // parent filters it) and the current page no longer exists
+    setCurrentPage((page) => (page > Math.max(pageCount, 1) ? 1 : page));
   }, [processedData, pageSize]);
 
   const getCustomProps = (th: DataTableHeader) => {
