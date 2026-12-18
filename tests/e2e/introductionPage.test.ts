@@ -10,10 +10,12 @@ test.describe("Introduction Page", () => {
     await expect(page.locator("h1")).toHaveText(
       "Simulate, analyze, and explore — all in one place",
     );
-
-    // Ask chat field
-    await expect(page.locator("#home-ask-input")).toBeVisible();
-    await expect(page.getByText("Start", { exact: true })).toBeDisabled();
+    await expect(page.locator(".Lab__home__hero__subtitle")).toHaveText(
+      "Everything you need to build and test on Stellar, right in your browser.",
+    );
+    await expect(page.locator(".SectionHeader h2").first()).toHaveText(
+      "Start building",
+    );
   });
 
   test("Section headers", async ({ page }) => {

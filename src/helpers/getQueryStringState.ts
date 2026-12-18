@@ -9,7 +9,7 @@ const STATE_MATCHER = /\$=(.*);;|\$=(.*)$/;
 /**
  * Parses the zustand-querystring state from a URL query string. The state
  * doesn't have to come first, so params added by others (e.g.
- * `?utm_source=neevai&$=...;;`) don't hide it.
+ * `?utm_source=partner&$=...;;`) don't hide it.
  *
  * @param search - Query string, with or without the leading `?`
  * @returns Parsed state, or `null` if there is no `$=` state

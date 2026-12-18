@@ -39,7 +39,7 @@ test.describe("URL Params", () => {
   test.describe("UTM params", () => {
     test("Keeps state when UTM params come before it", async ({ page }) => {
       await page.goto(
-        `${baseURL}/xdr/view?utm_source=neevai&utm_medium=chat&utm_campaign=stellar-lab-chat&$=network$id=futurenet&label=Futurenet&horizonUrl=https:////horizon-futurenet.stellar.org&rpcUrl=https:////rpc-futurenet.stellar.org&passphrase=Test%20SDF%20Future%20Network%20/;%20October%202022;&xdr$blob=AAAAAgAAAAAYheerp3FCahtW+3qusxzklJhfxMPQJERfPKY0lXnVjQAPQkAADQg//AAAAJAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAABB90WssODNIgi6BHveqzxTRmIpvAFRyVNM+Hm2GVuCcAAAAAAAAAADGfZUR9pNoQGv+u6uGjdcwVF3zlb//mjyN53fUCn+iBGQAAABdIdugAAAAAAAAAAAKVedWNAAAAQA8JEfXRL2BLjcYHYX+6Dloij4OIR44zsu6hd9CSI//rQSgGulcIFmzY0sX4LIxdwCg//3UMOfXFEpGxIsDvaJEQuGVuCcAAAAQBYyy1VZl3iPQBI4hyv4e91Xv9KfM54jWWLVoh2HEjTWzPUsTlo6e2u//zGi+dcZxbNy//1MV9ipZuflVzLHPKlgs=;;`,
+        `${baseURL}/xdr/view?utm_source=partner&utm_medium=email&utm_campaign=spring-launch&$=network$id=futurenet&label=Futurenet&horizonUrl=https:////horizon-futurenet.stellar.org&rpcUrl=https:////rpc-futurenet.stellar.org&passphrase=Test%20SDF%20Future%20Network%20/;%20October%202022;&xdr$blob=AAAAAgAAAAAYheerp3FCahtW+3qusxzklJhfxMPQJERfPKY0lXnVjQAPQkAADQg//AAAAJAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAABB90WssODNIgi6BHveqzxTRmIpvAFRyVNM+Hm2GVuCcAAAAAAAAAADGfZUR9pNoQGv+u6uGjdcwVF3zlb//mjyN53fUCn+iBGQAAABdIdugAAAAAAAAAAAKVedWNAAAAQA8JEfXRL2BLjcYHYX+6Dloij4OIR44zsu6hd9CSI//rQSgGulcIFmzY0sX4LIxdwCg//3UMOfXFEpGxIsDvaJEQuGVuCcAAAAQBYyy1VZl3iPQBI4hyv4e91Xv9KfM54jWWLVoh2HEjTWzPUsTlo6e2u//zGi+dcZxbNy//1MV9ipZuflVzLHPKlgs=;;`,
       );
 
       await expect(page.locator("h1")).toHaveText("View XDR");
@@ -61,23 +61,23 @@ test.describe("URL Params", () => {
             sessionStorage.getItem("stellar_lab_attribution") || "null",
           ),
         );
-      const neevai = {
-        utm_source: "neevai",
-        utm_medium: "chat",
-        utm_campaign: "stellar-lab-chat",
+      const utmParams = {
+        utm_source: "partner",
+        utm_medium: "email",
+        utm_campaign: "spring-launch",
         landing_path: "/network-limits",
       };
 
       await page.goto(
-        `${baseURL}/network-limits?utm_source=neevai&utm_medium=chat&utm_campaign=stellar-lab-chat`,
+        `${baseURL}/network-limits?utm_source=partner&utm_medium=email&utm_campaign=spring-launch`,
       );
       await expect(page.locator("h1")).toBeVisible();
-      await expect.poll(getSaved).toEqual(neevai);
+      await expect.poll(getSaved).toEqual(utmParams);
 
       // A later page in the same tab, without UTM params, keeps attribution
       await page.goto(`${baseURL}/xdr/view`);
       await expect(page.locator("h1")).toHaveText("View XDR");
-      expect(await getSaved()).toEqual(neevai);
+      expect(await getSaved()).toEqual(utmParams);
     });
   });
 
