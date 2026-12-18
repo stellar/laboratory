@@ -18,7 +18,6 @@ export function proxy(request: NextRequest) {
   //   Reown modal that renders the WalletConnect QR code
   // frame-src verify.walletconnect.org is the iframe WalletConnect uses to
   //   attest the dapp's domain to the wallet
-  // frame-src prism-chat.neevai.io is the NeevAI chat ("Ask Stellar") iframe
   // frame-src suite.trezor.io is the hidden bootstrap iframe Trezor Connect 10
   //   uses to hand off to the Trezor Suite Web popup
   // connect-src ws://127.0.0.1:21335 lets Trezor Connect reach a running
@@ -32,7 +31,7 @@ export function proxy(request: NextRequest) {
     connect-src 'self' http://localhost:* ws://127.0.0.1:21335 https: wss://relay.walletconnect.org;
     font-src 'self' https://fonts.gstatic.com/ https://fonts.reown.com/ https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/base/browser/ui/codicons/codicon/codicon.ttf;
     object-src 'none';
-    frame-src 'self' https://suite.trezor.io/ https://hot-labs.org/ https://www.youtube.com/ https://verify.walletconnect.org/ https://prism-chat.neevai.io/;
+    frame-src 'self' https://suite.trezor.io/ https://hot-labs.org/ https://www.youtube.com/ https://verify.walletconnect.org/;
     base-uri 'self';
     form-action 'self';
     frame-ancestors 'none';

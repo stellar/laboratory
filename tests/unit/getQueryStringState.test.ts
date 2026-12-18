@@ -1,7 +1,7 @@
 import { stringify } from "zustand-querystring";
 import { getQueryStringState } from "@/helpers/getQueryStringState";
 
-const UTM = "utm_source=neevai&utm_medium=chat&utm_campaign=stellar-lab-chat";
+const UTM = "utm_source=partner&utm_medium=email&utm_campaign=spring-launch";
 
 const state = {
   network: {
@@ -33,7 +33,7 @@ describe("getQueryStringState", () => {
 
   it("parses state between other params", () => {
     expect(
-      getQueryStringState(`?utm_source=neevai&${stateQuery}&utm_medium=chat`),
+      getQueryStringState(`?utm_source=partner&${stateQuery}&utm_medium=email`),
     ).toEqual(state);
   });
 

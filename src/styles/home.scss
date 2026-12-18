@@ -65,51 +65,6 @@
     }
   }
 
-  // "What are you building?" input (src/components/Home/AskInput.tsx)
-  &__ask {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    min-height: pxToRem(88px);
-    padding: pxToRem(16px);
-    background-color: var(--sds-clr-gray-01);
-    border: 1px solid var(--sds-clr-gray-06);
-    border-radius: pxToRem(24px);
-    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.03);
-
-    &:focus-within {
-      border-color: var(--sds-clr-gray-08);
-    }
-
-    // SDS Textarea (fieldSize="lg": 16px / 24px) drawn borderless inside the
-    // pill, which owns the border and focus state. Nested under the block so
-    // it outranks SDS's `.Textarea textarea` rules.
-    .Textarea {
-      --Textarea-color-background: transparent;
-      --Textarea-color-border: transparent;
-      --Textarea-color-border-hover: transparent;
-      --Textarea-color-text: var(--sds-clr-gray-12);
-      --Textarea-padding-vertical: #{pxToRem(2px)};
-      --Textarea-padding-horizontal: #{pxToRem(2px)};
-      --Textarea-border-radius: 0;
-      --Textarea-box-shadow-color: transparent;
-
-      textarea {
-        resize: none;
-
-        &::placeholder {
-          color: var(--sds-clr-gray-11);
-        }
-      }
-    }
-
-    &__footer {
-      display: flex;
-      justify-content: flex-end;
-      padding-top: pxToRem(8px);
-    }
-  }
-
   // Full content width, not the 960 column.
   &__footer {
     margin-top: pxToRem(32px);
