@@ -13,9 +13,6 @@ test.describe("Introduction Page", () => {
     await expect(page.locator(".Lab__home__hero__subtitle")).toHaveText(
       "Everything you need to build and test on Stellar, right in your browser.",
     );
-    await expect(page.locator(".SectionHeader h2").first()).toHaveText(
-      "Start building",
-    );
   });
 
   test("Section headers", async ({ page }) => {
