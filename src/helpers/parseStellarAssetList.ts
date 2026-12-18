@@ -3,6 +3,16 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { KnownAssetListRecord } from "@/types/types";
 
 /**
+ * The native XLM Stellar Asset Contract on Mainnet. The SDF asset list only
+ * tracks issued assets, so we add XLM to the top of the table ourselves.
+ */
+export const MAINNET_XLM_KNOWN_ASSET: KnownAssetListRecord = {
+  assetCode: "XLM",
+  entity: "Stellar Network",
+  contract: "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+};
+
+/**
  * Converts the SDF asset list JSON (https://assets.stellar.org/assetlist.json)
  * into rows for the Known assets table.
  *
@@ -10,8 +20,12 @@ import { KnownAssetListRecord } from "@/types/types";
  * `contract`. Entries without a code or a valid contract ID are skipped, so a
  * bad entry in the remote file doesn't break the whole table.
  *
+ * The native XLM contract (`MAINNET_XLM_KNOWN_ASSET`) is always the first row.
+ * If the remote list also has it, that entry is skipped so XLM isn't shown
+ * twice.
+ *
  * @param json - The parsed response body of the asset list.
- * @returns The table rows, in the order the list gives them.
+ * @returns XLM, then the table rows in the order the list gives them.
  * @throws If the response has no `assets` array.
  */
 export const parseStellarAssetList = (
@@ -30,7 +44,8 @@ export const parseStellarAssetList = (
       typeof code !== "string" ||
       !code ||
       typeof contract !== "string" ||
-      !StrKey.isValidContract(contract)
+      !StrKey.isValidContract(contract) ||
+      contract === MAINNET_XLM_KNOWN_ASSET.contract
     ) {
       return res;
     }
@@ -42,5 +57,5 @@ export const parseStellarAssetList = (
     });
 
     return res;
-  }, []);
+  }, [MAINNET_XLM_KNOWN_ASSET]);
 };

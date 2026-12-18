@@ -1,10 +1,13 @@
-import { parseStellarAssetList } from "@/helpers/parseStellarAssetList";
+import {
+  MAINNET_XLM_KNOWN_ASSET,
+  parseStellarAssetList,
+} from "@/helpers/parseStellarAssetList";
 
 const USDC_CONTRACT = "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75";
 const EURC_CONTRACT = "CDTKPWPLOURQA2SGTKTUQOWRCBZEORB4BWBOMJ3D3ZTQQSGE5F6JBQLV";
 
 describe("parseStellarAssetList", () => {
-  it("maps code, org and contract to table rows, keeping the list order", () => {
+  it("puts XLM first, then maps code, org and contract in list order", () => {
     const json = {
       name: "SDF Tracked Assets",
       network: "public",
@@ -21,6 +24,7 @@ describe("parseStellarAssetList", () => {
     };
 
     expect(parseStellarAssetList(json)).toEqual([
+      MAINNET_XLM_KNOWN_ASSET,
       { assetCode: "USDC", entity: "Circle", contract: USDC_CONTRACT },
       { assetCode: "EURC", entity: "Circle", contract: EURC_CONTRACT },
     ]);
@@ -38,7 +42,32 @@ describe("parseStellarAssetList", () => {
     };
 
     expect(parseStellarAssetList(json)).toEqual([
+      MAINNET_XLM_KNOWN_ASSET,
       { assetCode: "USDC", entity: "Circle", contract: USDC_CONTRACT },
+    ]);
+  });
+
+  it("doesn’t add XLM twice when the list already has it", () => {
+    const json = {
+      assets: [
+        { code: "USDC", org: "Circle", contract: USDC_CONTRACT },
+        {
+          code: "XLM",
+          org: "Stellar",
+          contract: MAINNET_XLM_KNOWN_ASSET.contract,
+        },
+      ],
+    };
+
+    expect(parseStellarAssetList(json)).toEqual([
+      MAINNET_XLM_KNOWN_ASSET,
+      { assetCode: "USDC", entity: "Circle", contract: USDC_CONTRACT },
+    ]);
+  });
+
+  it("returns only XLM when the list is empty", () => {
+    expect(parseStellarAssetList({ assets: [] })).toEqual([
+      MAINNET_XLM_KNOWN_ASSET,
     ]);
   });
 
@@ -47,7 +76,10 @@ describe("parseStellarAssetList", () => {
       parseStellarAssetList({
         assets: [{ code: "USDC", contract: USDC_CONTRACT }],
       }),
-    ).toEqual([{ assetCode: "USDC", entity: "", contract: USDC_CONTRACT }]);
+    ).toEqual([
+      MAINNET_XLM_KNOWN_ASSET,
+      { assetCode: "USDC", entity: "", contract: USDC_CONTRACT },
+    ]);
   });
 
   it("throws when the response has no assets array", () => {
