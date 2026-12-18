@@ -72,7 +72,7 @@ export const trackEvent = (type: TrackingEvent, properties?: AnyObject) => {
 
   const props = {
     network: searchParams?.network?.id,
-    // Campaign UTM params saved on landing
+    // Campaign UTM params saved on landing (e.g. from ChatGPT)
     ...getAttribution(),
     ...properties,
   };
