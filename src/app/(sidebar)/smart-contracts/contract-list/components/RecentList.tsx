@@ -49,16 +49,16 @@ export const RecentList = () => {
   };
 
   const renderContent = () => {
+    if (listError) {
+      return <MessageField message={listError.toString()} isError={true} />;
+    }
+
     if (!listData) {
       return (
         <Box gap="sm" align="center" justify="center">
           <Loader />
         </Box>
       );
-    }
-
-    if (listError) {
-      <MessageField message={listError.toString()} isError={true} />;
     }
 
     return (
