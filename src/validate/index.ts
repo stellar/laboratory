@@ -21,6 +21,7 @@ import { getPositiveIntError } from "./methods/getPositiveIntError";
 import { getPositiveNumberError } from "./methods/getPositiveNumberError";
 import { getPublicKeyError } from "./methods/getPublicKeyError";
 import { getRevokeSponsorshipError } from "./methods/getRevokeSponsorshipError";
+import { getDuplicateSecretKeyError } from "./methods/getDuplicateSecretKeyError";
 import { getSecretKeyError } from "./methods/getSecretKeyError";
 import { getTimeBoundsError } from "./methods/getTimeBoundsError";
 import { getTransactionHashError } from "./methods/getTransactionHashError";
@@ -61,6 +62,7 @@ export const validate = {
   getPositiveNumberError,
   getPublicKeyError,
   getRevokeSponsorshipError,
+  getDuplicateSecretKeyError,
   getSecretKeyError,
   getTimeBoundsError,
   getTransactionHashError,

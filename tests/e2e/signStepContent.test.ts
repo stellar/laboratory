@@ -419,6 +419,33 @@ test.describe("Sign Step in Build Flow", () => {
     await expect(secretKeyCount).toHaveText("2");
   });
 
+  test("Duplicate secret keys are rejected", async ({ page }) => {
+    await seedSessionStorageAndNavigate(page);
+
+    const signComponent = page.getByTestId("sign-tx-xdr-sign-step");
+
+    const secretKeyInputs = signComponent.getByPlaceholder(
+      "Secret key (starting with S) or hash preimage (in hex)",
+    );
+    await secretKeyInputs.first().fill(MOCK_SECRET_KEY);
+
+    // Add a second row with the same key.
+    await signComponent.getByRole("button", { name: "Add additional" }).click();
+    await secretKeyInputs.nth(1).fill(MOCK_SECRET_KEY);
+
+    // Both rows report the duplicate and signing is blocked.
+    await expect(
+      signComponent
+        .getByText(
+          "This secret key is already used in another row. Please use a different secret key.",
+        )
+        .first(),
+    ).toBeVisible();
+    await expect(
+      signComponent.getByRole("button", { name: "Sign" }),
+    ).toBeDisabled();
+  });
+
   test("Transaction envelope tab supports adding, validating, and removing signature rows", async ({
     page,
   }) => {
