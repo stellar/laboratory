@@ -12,6 +12,8 @@ import { useStore } from "@/store/useStore";
 
 import { TransactionStepName } from "@/components/TransactionStepper";
 
+import { AuthModeType } from "@/types/types";
+
 import { SimulateStepContent as SharedSimulateStepContent } from "../../components/SimulateStepContent";
 
 const isInvokeContractTx = (xdr: string, passphrase: string): boolean => {
@@ -63,13 +65,24 @@ export const SimulateStepContent = ({
   const importXdr = importState?.importXdr ?? "";
   const isInvokeContract = isInvokeContractTx(importXdr, network.passphrase);
 
+  // A transaction that already carries authorization entries can only be
+  // simulated in enforce mode — record mode fails with "cannot set authMode to
+  // 'record' with an auth footprint". This happens when the auth entries were
+  // signed outside Lab, e.g. by a wallet's `signAuthEntry` or a custom account
+  // signer such as ML-DSA, a passkey or a smart account.
+  const hasAuthEntries = Boolean(importState?.hasAuthEntries);
+  const effectiveSimulate = hasAuthEntries
+    ? { ...simulate, authMode: "enforce" as AuthModeType }
+    : simulate;
+
   return (
     <SharedSimulateStepContent
       xdrToSimulate={importXdr}
       isInvokeContract={isInvokeContract}
+      isAuthModeLocked={hasAuthEntries}
       steps={steps}
       highestCompletedStep={highestCompletedStep}
-      simulate={simulate}
+      simulate={effectiveSimulate}
       actions={{
         setInstructionLeeway: setSimulateInstructionLeeway,
         setAuthMode: setSimulateAuthMode,

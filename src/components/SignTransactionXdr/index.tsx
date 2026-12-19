@@ -81,6 +81,13 @@ export const SignTransactionXdr = ({
 }) => {
   const { network, walletKit } = useStore();
 
+  // In auth entry mode the only signing method that can sign the entry is the
+  // secret key. The wallet extension, hardware wallet and transaction
+  // envelope options sign the transaction envelope instead, which leaves the
+  // auth entry unsigned — so they are hidden rather than silently falling
+  // back to the secret key field.
+  const isAuthEntryMode = Boolean(customSignFn);
+
   const initSigsCount: AllSigsCount = {
     secretKey: 0,
     hardwareWallet: 0,
@@ -90,7 +97,9 @@ export const SignTransactionXdr = ({
 
   const initBipPath = "44'/148'/0'";
 
-  const [selectedTab, setSelectedTab] = useState(defaultSignatureType);
+  const [selectedTab, setSelectedTab] = useState<TxSignatureType>(
+    isAuthEntryMode ? "secretKey" : defaultSignatureType,
+  );
 
   // Secret key
   const [secretKeyInputs, setSecretKeyInputs] = useState<string[]>([""]);
@@ -189,9 +198,11 @@ export const SignTransactionXdr = ({
         });
 
         if (result.successMessage) {
+          // The message belongs to the tab the user actually used, and only a
+          // sign that actually signed something counts towards the counter.
           setSecretKeySuccessMsg(result.successMessage);
           setSecretKeyErrorMsg("");
-          setAllSigsCount((prev) => ({ ...prev, secretKey: 1 }));
+          setAllSigsCount((prev) => ({ ...prev, [sigType]: 1 }));
         }
 
         if (result.errorMessage) {
@@ -681,33 +692,37 @@ export const SignTransactionXdr = ({
               setSelectedTab(tabId);
             }}
           />
-          <Tab
-            id={`${id}-extensionWallet`}
-            label="Wallet extension"
-            isSelected={selectedTab === "extensionWallet"}
-            signatureCount={allSigsCount.extensionWallet}
-            onTabChange={(tabId) => {
-              setSelectedTab(tabId);
-            }}
-          />
-          <Tab
-            id={`${id}-hardwareWallet`}
-            label="Hardware wallet"
-            isSelected={selectedTab === "hardwareWallet"}
-            signatureCount={allSigsCount.hardwareWallet}
-            onTabChange={(tabId) => {
-              setSelectedTab(tabId);
-            }}
-          />
-          <Tab
-            id={`${id}-signature`}
-            label="Transaction envelope"
-            isSelected={selectedTab === "signature"}
-            signatureCount={allSigsCount.signature}
-            onTabChange={(tabId) => {
-              setSelectedTab(tabId);
-            }}
-          />
+          {isAuthEntryMode ? null : (
+            <>
+              <Tab
+                id={`${id}-extensionWallet`}
+                label="Wallet extension"
+                isSelected={selectedTab === "extensionWallet"}
+                signatureCount={allSigsCount.extensionWallet}
+                onTabChange={(tabId) => {
+                  setSelectedTab(tabId);
+                }}
+              />
+              <Tab
+                id={`${id}-hardwareWallet`}
+                label="Hardware wallet"
+                isSelected={selectedTab === "hardwareWallet"}
+                signatureCount={allSigsCount.hardwareWallet}
+                onTabChange={(tabId) => {
+                  setSelectedTab(tabId);
+                }}
+              />
+              <Tab
+                id={`${id}-signature`}
+                label="Transaction envelope"
+                isSelected={selectedTab === "signature"}
+                signatureCount={allSigsCount.signature}
+                onTabChange={(tabId) => {
+                  setSelectedTab(tabId);
+                }}
+              />
+            </>
+          )}
         </div>
       </Box>
 
@@ -751,180 +766,192 @@ export const SignTransactionXdr = ({
               />
             }
           />
+
+          {isAuthEntryMode ? (
+            <div className="FieldNote FieldNote--note FieldNote--md">
+              The wallet, hardware wallet and transaction envelope options sign
+              the transaction envelope, not an authorization entry, so they are
+              not offered here.
+            </div>
+          ) : null}
         </div>
 
-        {/* Wallet extension */}
-        <div
-          className="SignTransactionXdr__tabContent"
-          data-type="extensionWallet"
-          data-is-visible={selectedTab === "extensionWallet"}
-        >
-          <LabelHeading size="md">Sign with wallet extension</LabelHeading>
-
-          <SignTxButton
-            label={`Sign with ${walletKit?.publicKey ? shortenStellarAddress(walletKit?.publicKey) : "wallet"}`}
-            onSign={() => {
-              setIsExtensionClear(false);
-              setIsExtensionLoading(true);
-
-              trackEvent(TrackingEvent.TRANSACTION_SIGN_WALLET);
-            }}
-            onClear={() => {
-              setIsExtensionClear(true);
-              handleSign({ sigType: "extensionWallet", isClear: true });
-            }}
-            isDisabled={!xdrToSign}
-            isLoading={isExtensionLoading}
-            successMsg={exSuccessMsg}
-            errorMsg={exErrorMsg}
-          />
-        </div>
-
-        {/* Hardware wallet */}
-        <div
-          className="SignTransactionXdr__tabContent"
-          data-type="hardwareWallet"
-          data-is-visible={selectedTab === "hardwareWallet"}
-        >
-          <Box gap="sm" direction="row">
-            <TextPicker
-              id={`${id}-bip-path`}
-              label="Sign with hardware wallet"
-              placeholder="BIP path in format: 44'/148'/0'"
-              onChange={(e) => {
-                setBipPath(e.target.value);
-
-                const error = validate.getBipPathError(e.target.value);
-
-                if (error) {
-                  setBipPathErrorMsg(error);
-                } else {
-                  setBipPathErrorMsg("");
-                }
-              }}
-              error={bipPathErrorMsg}
-              value={bipPath}
-              rightElement={
-                <>
-                  <div className="InputSideElement InputSideElement--right SignTx__hardwareDropdown">
-                    <Select
-                      fieldSize="md"
-                      id="hardware-wallet-select"
-                      value={selectedHardware}
-                      onChange={(
-                        event: React.ChangeEvent<HTMLSelectElement>,
-                      ) => {
-                        if (hardwareSuccessMsg || hardwareErrorMsg) {
-                          handleSign({
-                            sigType: "hardwareWallet",
-                            isClear: true,
-                          });
-                        }
-
-                        setSelectedHardware(event.target.value);
-
-                        if (event.target.value === "trezor") {
-                          txHelper.prepareTrezor();
-                        }
-                      }}
-                    >
-                      <option value="">Select a wallet</option>
-                      <option value="ledger">Ledger</option>
-                      <option value="ledger_hash">Hash with Ledger</option>
-                      <option value="trezor">Trezor</option>
-                    </Select>
-                  </div>
-                </>
-              }
-            />
-          </Box>
-
-          <SignTxButton
-            onSign={() => {
-              handleSign({
-                sigType: "hardwareWallet",
-                isClear: false,
-              });
-              setHardwareErrorMsg("");
-            }}
-            onClear={() => {
-              handleSign({
-                sigType: "hardwareWallet",
-                isClear: true,
-              });
-              setSelectedHardware("");
-              setBipPath(initBipPath);
-            }}
-            isLoading={isHardwareLoading}
-            isDisabled={!selectedHardware || !bipPath}
-            successMsg={hardwareSuccessMsg}
-            errorMsg={hardwareErrorMsg}
-          />
-        </div>
-
-        {/* Signature */}
-        <div
-          className="SignTransactionXdr__tabContent"
-          data-type="signature"
-          data-is-visible={selectedTab === "signature"}
-        >
-          <LabelHeading size="md">Add a signature</LabelHeading>
-
+        {isAuthEntryMode ? null : (
           <>
-            {sigInputs.map((_, idx) => (
-              <Box gap="xs" key={`${idx}-tx-sig`}>
-                <PubKeyPickerWithSignerSelector
-                  id={`${id}-${idx}-tx-sig-pubkey`}
-                  placeholder="Public key"
-                  label=""
-                  value={sigInputs[idx]?.publicKey}
-                  error={sigInputsError[idx]?.publicKey}
-                  onChange={(val) =>
-                    handleSignatureOnChange(val, "publicKey", idx)
+          {/* Wallet extension */}
+          <div
+            className="SignTransactionXdr__tabContent"
+            data-type="extensionWallet"
+            data-is-visible={selectedTab === "extensionWallet"}
+          >
+            <LabelHeading size="md">Sign with wallet extension</LabelHeading>
+
+            <SignTxButton
+              label={`Sign with ${walletKit?.publicKey ? shortenStellarAddress(walletKit?.publicKey) : "wallet"}`}
+              onSign={() => {
+                setIsExtensionClear(false);
+                setIsExtensionLoading(true);
+
+                trackEvent(TrackingEvent.TRANSACTION_SIGN_WALLET);
+              }}
+              onClear={() => {
+                setIsExtensionClear(true);
+                handleSign({ sigType: "extensionWallet", isClear: true });
+              }}
+              isDisabled={!xdrToSign}
+              isLoading={isExtensionLoading}
+              successMsg={exSuccessMsg}
+              errorMsg={exErrorMsg}
+            />
+          </div>
+
+          {/* Hardware wallet */}
+          <div
+            className="SignTransactionXdr__tabContent"
+            data-type="hardwareWallet"
+            data-is-visible={selectedTab === "hardwareWallet"}
+          >
+            <Box gap="sm" direction="row">
+              <TextPicker
+                id={`${id}-bip-path`}
+                label="Sign with hardware wallet"
+                placeholder="BIP path in format: 44'/148'/0'"
+                onChange={(e) => {
+                  setBipPath(e.target.value);
+
+                  const error = validate.getBipPathError(e.target.value);
+
+                  if (error) {
+                    setBipPathErrorMsg(error);
+                  } else {
+                    setBipPathErrorMsg("");
                   }
-                />
+                }}
+                error={bipPathErrorMsg}
+                value={bipPath}
+                rightElement={
+                  <>
+                    <div className="InputSideElement InputSideElement--right SignTx__hardwareDropdown">
+                      <Select
+                        fieldSize="md"
+                        id="hardware-wallet-select"
+                        value={selectedHardware}
+                        onChange={(
+                          event: React.ChangeEvent<HTMLSelectElement>,
+                        ) => {
+                          if (hardwareSuccessMsg || hardwareErrorMsg) {
+                            handleSign({
+                              sigType: "hardwareWallet",
+                              isClear: true,
+                            });
+                          }
 
-                <TextPicker
-                  id={`${id}-${idx}-tx-sig-b64sig`}
-                  placeholder="Hex encoded 64-byte ed25519 signature"
-                  value={sigInputs[idx]?.signature}
-                  error={sigInputsError[idx]?.signature}
-                  onChange={(e) =>
-                    handleSignatureOnChange(e.target.value, "signature", idx)
-                  }
-                  autocomplete="off"
-                />
+                          setSelectedHardware(event.target.value);
 
-                <>
-                  {idx !== 0 ? (
-                    <Box gap="md" direction="row" justify="end">
-                      <Button
-                        size="md"
-                        variant="error"
-                        onClick={() => {
-                          const newInputs = arrayItem.delete(sigInputs, idx);
-                          const newErrors = arrayItem.delete(
-                            sigInputsError,
-                            idx,
-                          );
-
-                          updateSignatureInputsAndError(newInputs, newErrors);
+                          if (event.target.value === "trezor") {
+                            txHelper.prepareTrezor();
+                          }
                         }}
                       >
-                        Remove
-                      </Button>
-                    </Box>
-                  ) : null}
-                </>
-              </Box>
-            ))}
-            <div className="FieldNote FieldNote--note FieldNote--md">
-              Use this section to add signature(s) to the transaction envelope
-            </div>
-          </>
+                        <option value="">Select a wallet</option>
+                        <option value="ledger">Ledger</option>
+                        <option value="ledger_hash">Hash with Ledger</option>
+                        <option value="trezor">Trezor</option>
+                      </Select>
+                    </div>
+                  </>
+                }
+              />
+            </Box>
 
-          <AddSignatureButton />
-        </div>
+            <SignTxButton
+              onSign={() => {
+                handleSign({
+                  sigType: "hardwareWallet",
+                  isClear: false,
+                });
+                setHardwareErrorMsg("");
+              }}
+              onClear={() => {
+                handleSign({
+                  sigType: "hardwareWallet",
+                  isClear: true,
+                });
+                setSelectedHardware("");
+                setBipPath(initBipPath);
+              }}
+              isLoading={isHardwareLoading}
+              isDisabled={!selectedHardware || !bipPath}
+              successMsg={hardwareSuccessMsg}
+              errorMsg={hardwareErrorMsg}
+            />
+          </div>
+
+          {/* Signature */}
+          <div
+            className="SignTransactionXdr__tabContent"
+            data-type="signature"
+            data-is-visible={selectedTab === "signature"}
+          >
+            <LabelHeading size="md">Add a signature</LabelHeading>
+
+            <>
+              {sigInputs.map((_, idx) => (
+                <Box gap="xs" key={`${idx}-tx-sig`}>
+                  <PubKeyPickerWithSignerSelector
+                    id={`${id}-${idx}-tx-sig-pubkey`}
+                    placeholder="Public key"
+                    label=""
+                    value={sigInputs[idx]?.publicKey}
+                    error={sigInputsError[idx]?.publicKey}
+                    onChange={(val) =>
+                      handleSignatureOnChange(val, "publicKey", idx)
+                    }
+                  />
+
+                  <TextPicker
+                    id={`${id}-${idx}-tx-sig-b64sig`}
+                    placeholder="Hex encoded 64-byte ed25519 signature"
+                    value={sigInputs[idx]?.signature}
+                    error={sigInputsError[idx]?.signature}
+                    onChange={(e) =>
+                      handleSignatureOnChange(e.target.value, "signature", idx)
+                    }
+                    autocomplete="off"
+                  />
+
+                  <>
+                    {idx !== 0 ? (
+                      <Box gap="md" direction="row" justify="end">
+                        <Button
+                          size="md"
+                          variant="error"
+                          onClick={() => {
+                            const newInputs = arrayItem.delete(sigInputs, idx);
+                            const newErrors = arrayItem.delete(
+                              sigInputsError,
+                              idx,
+                            );
+
+                            updateSignatureInputsAndError(newInputs, newErrors);
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      </Box>
+                    ) : null}
+                  </>
+                </Box>
+              ))}
+              <div className="FieldNote FieldNote--note FieldNote--md">
+                Use this section to add signature(s) to the transaction envelope
+              </div>
+            </>
+
+            <AddSignatureButton />
+          </div>
+          </>
+        )}
       </div>
 
       {customFooter ?? null}

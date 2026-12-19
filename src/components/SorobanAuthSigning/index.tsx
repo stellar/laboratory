@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Icon, RadioButton, Text } from "@stellar/design-system";
-import { authorizeEntry, Keypair, xdr } from "@stellar/stellar-sdk";
+import {
+  authorizeEntry,
+  inspectAuthEntry,
+  Keypair,
+  xdr,
+} from "@stellar/stellar-sdk";
 
 import { SignTransactionXdr } from "@/components/SignTransactionXdr";
 import { Box } from "@/components/layout/Box";
@@ -10,7 +15,11 @@ import { Box } from "@/components/layout/Box";
 import { AuthEntryItem } from "./AuthEntryItem";
 
 import { validate } from "@/validate";
-import { isAddressAuthEntry } from "@/helpers/sorobanAuthUtils";
+import {
+  getImportedSignedEntryIndices,
+  isAddressAuthEntry,
+  secretKeyMatchesAddress,
+} from "@/helpers/sorobanAuthUtils";
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
 import "./styles.scss";
@@ -20,6 +29,9 @@ type SignMode = "all" | "individual";
 /**
  * Signs auth entries with the provided secret keys via `authorizeEntry()`.
  * Returns signed entries for the given indices.
+ *
+ * Every entry is signed with the key that belongs to its own address — an
+ * entry whose address no key matches is left unsigned.
  */
 const signAuthEntries = async ({
   authEntriesXdr,
@@ -36,6 +48,10 @@ const signAuthEntries = async ({
 }): Promise<{ index: number; signedEntryXdr: string }[]> => {
   const results: { index: number; signedEntryXdr: string }[] = [];
 
+  const usableKeys = secretKeys.filter(
+    (secretKey) => secretKey && !validate.getSecretKeyError(secretKey),
+  );
+
   for (const idx of entryIndices) {
     const entry = xdr.SorobanAuthorizationEntry.fromXdr(
       authEntriesXdr[idx],
@@ -44,20 +60,27 @@ const signAuthEntries = async ({
 
     // Only sign entries with address credentials — source account
     // credentials are authorized by the transaction envelope signature
-    if (isAddressAuthEntry(entry)) {
-      const secretKey = secretKeys[0];
-
-      if (secretKey && !validate.getSecretKeyError(secretKey)) {
-        const keypair = Keypair.fromSecret(secretKey);
-        const signed = await authorizeEntry(
-          entry,
-          keypair,
-          validUntilLedgerSeq,
-          networkPassphrase,
-        );
-        results.push({ index: idx, signedEntryXdr: signed.toXdr("base64") });
-      }
+    if (!isAddressAuthEntry(entry)) {
+      continue;
     }
+
+    const { address } = inspectAuthEntry(entry);
+    const secretKey = usableKeys.find((key) =>
+      secretKeyMatchesAddress(key, address),
+    );
+
+    if (!secretKey) {
+      continue;
+    }
+
+    const keypair = Keypair.fromSecret(secretKey);
+    const signed = await authorizeEntry(
+      entry,
+      keypair,
+      validUntilLedgerSeq,
+      networkPassphrase,
+    );
+    results.push({ index: idx, signedEntryXdr: signed.toXdr("base64") });
   }
 
   return results;
@@ -118,6 +141,14 @@ export const SorobanAuthSigningCard = ({
     .map((_, i) => i)
     .filter((i) => !signedAuthEntriesXdr[i]);
 
+  // Entries that were already signed before Lab saw them — signed outside
+  // Lab, by another tool, a wallet's `signAuthEntry` or a custom account
+  // signer such as ML-DSA, a passkey or a smart account.
+  const importedSignedIndices = getImportedSignedEntryIndices({
+    authEntriesXdr,
+    signedAuthEntriesXdr,
+  });
+
   /**
    * Custom sign function for "Sign all" mode. Called by SignTransactionXdr
    * instead of its default envelope signing logic.
@@ -150,6 +181,18 @@ export const SorobanAuthSigningCard = ({
         trackEvent(TrackingEvent.SOROBAN_AUTH_SIGN_ALL_SUCCESS, {
           entryCount: count,
         });
+
+        // Nothing was signed — say so instead of reporting a success that
+        // didn't happen. The usual cause is a secret key that doesn't belong
+        // to any of the entries' addresses.
+        if (count === 0) {
+          return {
+            successMessage: "",
+            errorMessage:
+              "No auth entries were signed. The secret key has to belong to the address of the auth entry it signs.",
+          };
+        }
+
         return {
           successMessage: `Signed ${count} auth ${count === 1 ? "entry" : "entries"}`,
           errorMessage: "",
@@ -251,6 +294,7 @@ export const SorobanAuthSigningCard = ({
                   index={idx}
                   entryXdr={entryXdr}
                   isSigned={Boolean(signedAuthEntriesXdr[idx])}
+                  isImported={importedSignedIndices.includes(idx)}
                   showSigningArea={signMode === "individual"}
                   autoExpand={
                     signMode === "individual" && idx === unsignedIndices[0]

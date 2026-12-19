@@ -67,6 +67,8 @@ export const ImportStepContent = ({
     setImportHasSignatures,
     setImportIsSimulated,
     setImportIsFeeBump,
+    setImportHasAuthEntries,
+    setImportHasUnsignedAuthEntries,
     setImportParseError,
     resetAll,
   } = useImportFlowStore();
@@ -93,6 +95,8 @@ export const ImportStepContent = ({
     setImportHasSignatures(result.hasSignatures);
     setImportIsSimulated(result.isSimulated);
     setImportIsFeeBump(result.isFeeBump);
+    setImportHasAuthEntries(result.hasAuthEntries);
+    setImportHasUnsignedAuthEntries(result.hasUnsignedAuthEntries);
     setImportParseError(result.parseError);
   };
 
