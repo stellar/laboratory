@@ -22,10 +22,16 @@ const MOCK_AUTH_ENTRY_XDR_1 =
 const MOCK_AUTH_ENTRY_XDR_2 =
   "AAAAAQAAAAAAAAAAzAkaw6NPPDgIv93AjXqJoc8jFCLhbnO94PfIMQmvDJ5cUEEAVfhFCAAAAAAAAAABAAAAAAAAAAF9H3zgWLymrKCrr0910v29dpIuA/uouWmxqo7lgv4hmwAAAARzd2FwAAAABAAAABIAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAACgAAAAAAAAAAAAAAAAAAAGQAAAAKAAAAAAAAAAAAAAAAAAAABQAAAAEAAAAAAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAACHRyYW5zZmVyAAAAAwAAABIAAAAAAAAAAMwJGsOjTzw4CL/dwI16iaHPIxQi4W5zveD3yDEJrwyeAAAAEgAAAAF9H3zgWLymrKCrr0910v29dpIuA/uouWmxqo7lgv4hmwAAAAoAAAAAAAAAAAAAAAAAAABkAAAAAA==";
 
-// A SOROBAN_CREDENTIALS_ADDRESS_V2 (CAP-71 / protocol 27) auth entry. The Lab
-// must detect this as requiring a signature just like the legacy ADDRESS type;
-// before protocol 27 support it was wrongly treated as already-signed.
+// A SOROBAN_CREDENTIALS_ADDRESS_V2 (CAP-71 / protocol 27) auth entry with no
+// signature, as simulation returns it. The Lab must detect this as requiring a
+// signature just like the legacy ADDRESS type; before protocol 27 support it
+// was wrongly treated as already-signed.
 const MOCK_AUTH_ENTRY_XDR_V2 =
+  "AAAAAgAAAAAAAAAA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iyjH+a44M2NewAPQkAAAAABAAAAAAAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAh0cmFuc2ZlcgAAAAEAAAAKAAAAAAAAAAAAAAAAAAAAAQAAAAA=";
+
+// The same ADDRESS_V2 entry, already signed outside Lab. Simulating in enforce
+// mode returns it as it was given, signature included.
+const MOCK_SIGNED_AUTH_ENTRY_XDR_V2 =
   "AAAAAgAAAAAAAAAA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iyjH+a44M2NewAPQkAAAAAQAAAAAQAAAAEAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAAAg6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iwAAAAPAAAACXNpZ25hdHVyZQAAAAAAAA0AAABAbiLr/lbqLCLz7KSVDT7d2Ub8w0hKehozlcU0GsLPimmpeaMC5JF8OSuwhbQ+3iWHSzT4FxeDpBmMZJHDW1ydCwAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAIdHJhbnNmZXIAAAABAAAACgAAAAAAAAAAAAAAAAAAAAEAAAAA";
 
 const buildStoreState = () => ({
@@ -168,7 +174,10 @@ const mockSimulateWithoutAuthEntries = async (page: Page) => {
  * Mock simulateTransaction to return a response with a single
  * SOROBAN_CREDENTIALS_ADDRESS_V2 (CAP-71) auth entry.
  */
-const mockSimulateWithV2AuthEntry = async (page: Page) => {
+const mockSimulateWithV2AuthEntry = async (
+  page: Page,
+  authEntryXdr: string = MOCK_AUTH_ENTRY_XDR_V2,
+) => {
   await page.route("https://soroban-testnet.stellar.org", async (route) => {
     const request = route.request();
     const postData = request.postDataJSON();
@@ -184,7 +193,7 @@ const mockSimulateWithV2AuthEntry = async (page: Page) => {
           latestLedger: 1901916,
           results: [
             {
-              auth: [MOCK_AUTH_ENTRY_XDR_V2],
+              auth: [authEntryXdr],
               xdr: "AAAAAQ==",
             },
           ],
@@ -256,6 +265,29 @@ test.describe("Soroban Auth Entry Detection and Signing", () => {
       await expect(
         page.getByText("1 authorization entry detected"),
       ).toBeVisible();
+    });
+
+    test("Does not show auth signing card for an ADDRESS_V2 auth entry signed outside Lab", async ({
+      page,
+    }) => {
+      await mockSimulateWithV2AuthEntry(page, MOCK_SIGNED_AUTH_ENTRY_XDR_V2);
+      await seedSessionStorageAndNavigate(page);
+
+      const simulateButton = page.getByRole("button", {
+        name: "Simulate",
+        exact: true,
+      });
+      await simulateButton.click();
+
+      await expect(page.getByTestId("simulate-step-response")).toBeVisible();
+
+      // The entry already carries a signature, so it must not be offered for
+      // signing again.
+      await expect(
+        page.getByText(
+          "This transaction requires additional authorization signatures",
+        ),
+      ).not.toBeVisible();
     });
 
     test("Does not show auth signing card when simulation has no auth entries", async ({

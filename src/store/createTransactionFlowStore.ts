@@ -59,6 +59,14 @@ export type TransactionImportState = {
   // wraps an already-complete, immutable inner transaction, so it never goes
   // through the simulate step — even when the inner tx is Soroban.
   isFeeBump: boolean;
+  // True when the imported envelope carries Soroban auth entries. They can be
+  // signed already, which makes the transaction simulatable in enforce mode
+  // only — record mode fails with an auth footprint.
+  hasAuthEntries: boolean;
+  // True when at least one address auth entry carries no signature. The
+  // envelope signature only covers the source account, so such a transaction
+  // can't be submitted as-is.
+  hasUnsignedAuthEntries: boolean;
   parseError: string | null;
 };
 
@@ -214,6 +222,12 @@ interface TransactionFlowActions {
   /** Store whether the imported XDR is a fee-bump transaction. */
   setImportIsFeeBump: (isFeeBump: boolean) => void;
 
+  /** Store whether the imported XDR carries Soroban auth entries. */
+  setImportHasAuthEntries: (hasAuthEntries: boolean) => void;
+
+  /** Store whether the imported XDR has an unsigned address auth entry. */
+  setImportHasUnsignedAuthEntries: (hasUnsignedAuthEntries: boolean) => void;
+
   /** Store the parse error message (or null when XDR is valid/empty). */
   setImportParseError: (error: string | null) => void;
 
@@ -302,6 +316,8 @@ const initTransactionImportState: TransactionImportState = {
   hasSignatures: false,
   isSimulated: false,
   isFeeBump: false,
+  hasAuthEntries: false,
+  hasUnsignedAuthEntries: false,
   parseError: null,
 };
 
@@ -550,6 +566,22 @@ const createTransactionFlowStore = (
               state.import = { ...initTransactionImportState };
             }
             state.import.isFeeBump = isFeeBump;
+          }),
+
+        setImportHasAuthEntries: (hasAuthEntries) =>
+          set((state) => {
+            if (!state.import) {
+              state.import = { ...initTransactionImportState };
+            }
+            state.import.hasAuthEntries = hasAuthEntries;
+          }),
+
+        setImportHasUnsignedAuthEntries: (hasUnsignedAuthEntries) =>
+          set((state) => {
+            if (!state.import) {
+              state.import = { ...initTransactionImportState };
+            }
+            state.import.hasUnsignedAuthEntries = hasUnsignedAuthEntries;
           }),
 
         setImportParseError: (error) =>

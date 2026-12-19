@@ -10,7 +10,10 @@ import { Box } from "@/components/layout/Box";
 import { AuthEntryItem } from "./AuthEntryItem";
 
 import { validate } from "@/validate";
-import { isAddressAuthEntry } from "@/helpers/sorobanAuthUtils";
+import {
+  getImportedSignedEntryIndices,
+  isAddressAuthEntry,
+} from "@/helpers/sorobanAuthUtils";
 import { trackEvent, TrackingEvent } from "@/metrics/tracking";
 
 import "./styles.scss";
@@ -117,6 +120,14 @@ export const SorobanAuthSigningCard = ({
   const unsignedIndices = authEntriesXdr
     .map((_, i) => i)
     .filter((i) => !signedAuthEntriesXdr[i]);
+
+  // Entries that were already signed before Lab saw them — signed outside
+  // Lab, by another tool, a wallet's `signAuthEntry` or a custom account
+  // signer such as ML-DSA, a passkey or a smart account.
+  const importedSignedIndices = getImportedSignedEntryIndices({
+    authEntriesXdr,
+    signedAuthEntriesXdr,
+  });
 
   /**
    * Custom sign function for "Sign all" mode. Called by SignTransactionXdr
@@ -251,6 +262,7 @@ export const SorobanAuthSigningCard = ({
                   index={idx}
                   entryXdr={entryXdr}
                   isSigned={Boolean(signedAuthEntriesXdr[idx])}
+                  isImported={importedSignedIndices.includes(idx)}
                   showSigningArea={signMode === "individual"}
                   autoExpand={
                     signMode === "individual" && idx === unsignedIndices[0]

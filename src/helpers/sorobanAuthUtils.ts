@@ -1,4 +1,9 @@
-import { Transaction, xdr } from "@stellar/stellar-sdk";
+import {
+  FeeBumpTransaction,
+  inspectAuthEntry,
+  Transaction,
+  xdr,
+} from "@stellar/stellar-sdk";
 
 type SimulationResponse = Record<string, any>;
 
@@ -27,6 +32,112 @@ const ADDRESS_CREDENTIAL_TYPE_NAMES = new Set([
 export const isAddressAuthEntry = (
   entry: xdr.SorobanAuthorizationEntry,
 ): boolean => ADDRESS_CREDENTIAL_TYPE_NAMES.has(entry.credentials.type);
+
+/**
+ * Returns true when the auth entry already carries a signature.
+ *
+ * An entry can be signed outside Lab — by another tool, a wallet's
+ * `signAuthEntry`, or a custom account signer such as ML-DSA, a passkey or a
+ * smart account. Such an entry is signed and must not be offered for signing
+ * again.
+ *
+ * "Signed" here only means a signature is present, not that it is valid. The
+ * network remains the final judge.
+ *
+ * @param entry - The auth entry to inspect
+ * @returns True when every signer node of the entry carries a signature
+ */
+export const isSignedAuthEntry = (
+  entry: xdr.SorobanAuthorizationEntry,
+): boolean => {
+  try {
+    return inspectAuthEntry(entry).signed;
+  } catch {
+    // An entry with a credential type Lab doesn't know about can't be
+    // inspected — treat it as unsigned rather than blocking the flow.
+    return false;
+  }
+};
+
+/**
+ * Returns the auth entries carried by a transaction.
+ *
+ * Only `invoke_host_function` operations carry auth entries.
+ *
+ * @param tx - The parsed transaction or fee-bump transaction
+ * @returns The auth entries of the transaction, empty when it carries none
+ */
+export const getAuthEntriesFromTransaction = (
+  tx: Transaction | FeeBumpTransaction,
+): xdr.SorobanAuthorizationEntry[] => {
+  try {
+    const inner =
+      tx instanceof FeeBumpTransaction ? tx.innerTransaction : tx;
+    const envelope = xdr.expectUnionVariant(
+      inner.toEnvelope(),
+      "envelopeTypeTx",
+    );
+
+    const entries: xdr.SorobanAuthorizationEntry[] = [];
+
+    for (const op of envelope.v1.tx.operations) {
+      if (op.body.type === "invokeHostFunction") {
+        entries.push(...op.body.invokeHostFunctionOp.auth);
+      }
+    }
+
+    return entries;
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Returns the indices of the auth entries that were already signed before Lab
+ * touched them.
+ *
+ * Lab keeps the entry it received in `authEntriesXdr` and stores the signed
+ * version in `signedAuthEntriesXdr`. An entry Lab signed itself therefore
+ * differs from the one it received, while an entry that came in signed is
+ * identical to both.
+ *
+ * @param authEntriesXdr - The auth entries Lab received
+ * @param signedAuthEntriesXdr - The signed auth entries, indexed like the
+ * entries Lab received
+ * @returns The indices of the entries that were signed outside Lab
+ */
+export const getImportedSignedEntryIndices = ({
+  authEntriesXdr,
+  signedAuthEntriesXdr,
+}: {
+  authEntriesXdr: string[];
+  signedAuthEntriesXdr: string[];
+}): number[] => {
+  const indices: number[] = [];
+
+  for (let i = 0; i < authEntriesXdr.length; i++) {
+    const signed = signedAuthEntriesXdr[i];
+
+    if (!signed || signed !== authEntriesXdr[i]) {
+      continue;
+    }
+
+    try {
+      const entry = xdr.SorobanAuthorizationEntry.fromXdr(
+        authEntriesXdr[i],
+        "base64",
+      );
+
+      if (isAddressAuthEntry(entry) && isSignedAuthEntry(entry)) {
+        indices.push(i);
+      }
+    } catch {
+      // An entry that can't be parsed can't be signed either.
+    }
+  }
+
+  return indices;
+};
 
 /**
  * Extracts auth entries from the simulation response.
