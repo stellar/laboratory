@@ -2,7 +2,7 @@
 # not dev dependencies or the full Debian build tooling of the `node` image.
 
 # ---- Build stage ----
-FROM node:22.23.4-slim AS builder
+FROM node:22.23.5-slim AS builder
 
 ENV NEXT_TELEMETRY_DISABLED=1
 # Emit build/standalone (see next.config.js)
@@ -24,7 +24,7 @@ ARG NEXT_PUBLIC_COMMIT_HASH
 RUN pnpm build
 
 # ---- Runtime stage ----
-FROM node:22.23.4-slim AS runner
+FROM node:22.23.5-slim AS runner
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
