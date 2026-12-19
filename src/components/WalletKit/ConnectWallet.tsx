@@ -5,7 +5,7 @@ import { Button, Modal, Text } from "@stellar/design-system";
 import {
   KitEventType,
   StellarWalletsKit,
-} from "@creit.tech/stellar-wallets-kit";
+} from "@stellar-wallets-kit/kit";
 import { useStore } from "@/store/useStore";
 
 import { useAccountInfo } from "@/query/useAccountInfo";

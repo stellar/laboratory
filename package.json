@@ -24,7 +24,6 @@
   },
   "dependencies": {
     "@amplitude/analytics-browser": "^2.20.1",
-    "@creit.tech/stellar-wallets-kit": "^2.7.1",
     "@ledgerhq/hw-app-str": "^7.2.9",
     "@ledgerhq/hw-transport-webhid": "^6.30.9",
     "@monaco-editor/react": "^4.7.0",
@@ -33,6 +32,7 @@
     "@scure/bip39": "2.2.0",
     "@sentry/nextjs": "^10.75.2",
     "@stellar-expert/contract-wasm-interface-parser": "^6.0.1",
+    "@stellar-wallets-kit/kit": "3.0.0-beta.1",
     "@stellar/design-system": "^4.0.2",
     "@stellar/stellar-sdk": "17.4.0",
     "@stellar/stellar-xdr-json": "^30.0.0",

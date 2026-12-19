@@ -1,8 +1,8 @@
-import { WalletConnectModule } from "@creit.tech/stellar-wallets-kit/modules/wallet-connect";
+import { WalletConnectModule } from "@stellar-wallets-kit/kit/modules/wallet-connect";
 
 // Re-exported so `walletConnect.ts` gets the enum from the same dynamic import
 // that loads this file, instead of needing a second one.
-export { WalletConnectTargetChain } from "@creit.tech/stellar-wallets-kit/modules/wallet-connect";
+export { WalletConnectTargetChain } from "@stellar-wallets-kit/kit/modules/wallet-connect";
 
 /**
  * How long to give the relay to come up once pairing has started. Generous on

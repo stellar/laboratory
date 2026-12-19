@@ -1516,6 +1516,16 @@
   display: none !important;
 }
 
+// Stellar Wallets Kit v3 renders its modal in the page, not in a shadow root,
+// so the design system's list style (a "-" before every `li`) reaches its
+// wallet list. Prefixed with the theme class to outrank that rule.
+.sds-theme-light,
+.sds-theme-dark {
+  .stellar-wallets-kit li::before {
+    content: none;
+  }
+}
+
 // =============================================================================
 // Signatures
 // =============================================================================

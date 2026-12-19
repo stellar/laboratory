@@ -7,18 +7,20 @@ import {
   StellarWalletsKit,
   SwkAppDarkTheme,
   SwkAppLightTheme,
-} from "@creit.tech/stellar-wallets-kit";
-import { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
-import { CactusLinkModule } from "@creit.tech/stellar-wallets-kit/modules/cactuslink";
-import { FreighterModule } from "@creit.tech/stellar-wallets-kit/modules/freighter";
-import { FordefiModule } from "@creit.tech/stellar-wallets-kit/modules/fordefi";
-import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
-import { HotWalletModule } from "@creit.tech/stellar-wallets-kit/modules/hotwallet";
-import { LedgerModule } from "@creit.tech/stellar-wallets-kit/modules/ledger";
-import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
-import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
-import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
-import type { ModuleInterface } from "@creit.tech/stellar-wallets-kit/types";
+} from "@stellar-wallets-kit/kit";
+import { AlbedoModule } from "@stellar-wallets-kit/kit/modules/albedo";
+import { CactusLinkModule } from "@stellar-wallets-kit/kit/modules/cactuslink";
+import { VarialModule } from "@stellar-wallets-kit/kit/modules/varial";
+import { FordefiModule } from "@stellar-wallets-kit/kit/modules/fordefi";
+import { HanaModule } from "@stellar-wallets-kit/kit/modules/hana";
+import { HotWalletModule } from "@stellar-wallets-kit/kit/modules/hotwallet";
+import { LedgerModule } from "@stellar-wallets-kit/kit/modules/ledger";
+import { LobstrModule } from "@stellar-wallets-kit/kit/modules/lobstr";
+import { MetaMaskModule } from "@stellar-wallets-kit/kit/modules/metamask";
+import { RabetModule } from "@stellar-wallets-kit/kit/modules/rabet";
+import { xBullModule } from "@stellar-wallets-kit/kit/modules/xbull";
+import { xBullV2Module } from "@stellar-wallets-kit/kit/modules/xbull-v2";
+import type { ModuleInterface } from "@stellar-wallets-kit/kit/types";
 
 import {
   loadWalletConnectModule,
@@ -93,7 +95,9 @@ export const WalletKitContextProvider = ({
       new AlbedoModule(),
       new CactusLinkModule(),
       new xBullModule(),
-      new FreighterModule(),
+      new xBullV2Module(),
+      new VarialModule(),
+      new MetaMaskModule(),
       new FordefiModule(),
       new LobstrModule(),
       new RabetModule(),

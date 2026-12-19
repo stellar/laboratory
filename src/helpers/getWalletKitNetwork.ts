@@ -1,6 +1,6 @@
 import { NetworkType } from "@/types/types";
 
-import { Networks } from "@creit.tech/stellar-wallets-kit";
+import { Networks } from "@stellar-wallets-kit/kit";
 
 export const getWalletKitNetwork = (network: NetworkType) => {
   switch (network) {
