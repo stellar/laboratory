@@ -54,10 +54,15 @@ export default function ImportTransaction() {
   // signatures were produced over. Offering the simulate step would only let
   // the user re-assemble a fresh envelope and silently drop those signatures,
   // so omit it entirely for this case.
+  //
+  // The envelope signature only covers the source account, though: a
+  // transaction whose auth entries are still unsigned needs the simulate step
+  // to discover them, even when the envelope itself is signed.
   const isSignedSimulatedSoroban =
     parsedTxType === "soroban" &&
     Boolean(importState?.hasSignatures) &&
-    Boolean(importState?.isSimulated);
+    Boolean(importState?.isSimulated) &&
+    !importState?.hasUnsignedAuthEntries;
 
   const isFeeBump = Boolean(importState?.isFeeBump);
 
@@ -117,6 +122,10 @@ export default function ImportTransaction() {
   // SorobanTransactionData (isSimulated), since an unsimulated Soroban tx
   // can't be submitted as-is — it would fail at the protocol level.
   //
+  // The same holds for the auth entries: an envelope signature doesn't cover
+  // them, so a transaction with an unsigned auth entry has to go through the
+  // simulate step instead of straight to submission.
+  //
   // We also require every required signer to already have a valid signature
   // (signatureCompleteness.isComplete). When a required source account hasn't
   // signed, we leave isReadyToSubmit false so the footer falls back to its
@@ -126,6 +135,7 @@ export default function ImportTransaction() {
     Boolean(importState?.importXdr) &&
     Boolean(importState?.hasSignatures) &&
     Boolean(signatureCompleteness?.isComplete) &&
+    !importState?.hasUnsignedAuthEntries &&
     (parsedTxType === "classic" ||
       (parsedTxType === "soroban" && Boolean(importState?.isSimulated)));
 

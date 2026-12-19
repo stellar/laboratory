@@ -34,10 +34,12 @@ import { TransactionStepHeader } from "./TransactionStepHeader";
 import { TransactionStepName } from "@/components/TransactionStepper";
 
 import { getNetworkHeaders } from "@/helpers/getNetworkHeaders";
+import { simulateTransaction } from "@/helpers/simulateTransaction";
 import { checkIsReadOnly } from "@/helpers/sorobanUtils";
 import {
   extractAuthEntries,
   isAddressAuthEntry,
+  isSignedAuthEntry,
   replaceAuthEntries,
 } from "@/helpers/sorobanAuthUtils";
 
@@ -92,6 +94,11 @@ type SimulateStepContentProps = {
   /** True when the underlying op is invoke_contract_function — only that
    *  variant uses the auth-mode picker. */
   isInvokeContract: boolean;
+  /**
+   * True when the transaction carries its own authorization entries, which
+   * forces enforce mode — record mode fails with an auth footprint.
+   */
+  isAuthModeLocked?: boolean;
   steps: TransactionStepName[];
   highestCompletedStep: TransactionStepName | null;
   simulate: SimulateStepSimulateState;
@@ -123,6 +130,7 @@ type SimulateStepContentProps = {
 export const SimulateStepContent = ({
   xdrToSimulate,
   isInvokeContract,
+  isAuthModeLocked,
   steps,
   highestCompletedStep,
   simulate,
@@ -137,12 +145,25 @@ export const SimulateStepContent = ({
   const [xdrFormat, setXdrFormat] = useState<XdrFormatType | string>("json");
   const [simulationDisplay, setSimulationDisplayResult] = useState<string>("");
   const [validUntilLedgerSeq, setValidUntilLedgerSeq] = useState(0);
+  // The result of the simulation that runs again with the signed auth
+  // entries. It holds the resources the transaction is actually built with,
+  // so it takes precedence over the first (record-mode) simulation.
+  const [authSimulationResponse, setAuthSimulationResponse] = useState<
+    Record<string, any> | null
+  >(null);
 
   /**
    * After all auth entries are signed, assemble the transaction with the
    * signed auth entries and store the assembled XDR for the Sign step.
+   *
+   * The transaction is simulated again with the signed entries before it is
+   * assembled. A record-mode simulation never executes a contract account's
+   * `__check_auth`, so its CPU budget leaves out the cost of verifying the
+   * signatures. Assembling with those resources makes contract-account
+   * transactions fail on chain with `resource_limit_exceeded`, even though
+   * every signature is valid.
    */
-  const assembleWithSignedAuth = (signedEntries: string[]) => {
+  const assembleWithSignedAuth = async (signedEntries: string[]) => {
     if (
       !simulate.simulationResultJson ||
       !xdrToSimulate ||
@@ -157,18 +178,60 @@ export const SimulateStepContent = ({
         network.passphrase,
       );
 
-      const rawResponse = JSON.parse(simulate.simulationResultJson);
-      const parsedSim = StellarRpc.parseRawSimulation(rawResponse.result);
+      // Splice the signed entries in before re-simulating, so the simulation
+      // runs against the transaction that will actually be submitted.
+      const txWithSignedAuth = TransactionBuilder.fromXdr(
+        replaceAuthEntries(rawTx, signedEntries),
+        network.passphrase,
+      );
+
+      // Enforce mode is what RPC uses by default when a transaction carries
+      // auth entries — it executes them and accounts for their cost.
+      const enforceResponse = await simulateTransaction({
+        rpcUrl: network.rpcUrl,
+        transactionXdr: txWithSignedAuth.toXDR(),
+        headers: getNetworkHeaders(network, "rpc"),
+        authMode: "enforce",
+      });
+
+      const enforceError =
+        enforceResponse?.error ?? enforceResponse?.result?.error;
+
+      if (enforceError) {
+        // Keep the resources of the first simulation so the transaction stays
+        // signable, and tell the user the resources could not be refreshed.
+        const rawResponse = JSON.parse(simulate.simulationResultJson);
+        const parsedSim = StellarRpc.parseRawSimulation(rawResponse.result);
+
+        const assembled = StellarRpc.assembleTransaction(
+          rawTx,
+          parsedSim,
+        ).build();
+
+        actions.setAssembledXdr(replaceAuthEntries(assembled, signedEntries));
+        actions.setSignedAuthEntriesXdr(signedEntries);
+        setAssemblyWarning(
+          "The transaction could not be simulated again with the signed authorization entries, so it keeps the resources of the first simulation. It may need more resources than the network allows.",
+        );
+        trackEvent(TrackingEvent.SOROBAN_AUTH_ASSEMBLY_ERROR, {
+          error: String(enforceError),
+        });
+        return;
+      }
+
+      const parsedSim = StellarRpc.parseRawSimulation(enforceResponse.result);
 
       const assembled = StellarRpc.assembleTransaction(
-        rawTx,
+        txWithSignedAuth,
         parsedSim,
       ).build();
 
-      // Replace auth entries on the assembled transaction with signed versions
-      const finalXdr = replaceAuthEntries(assembled, signedEntries);
+      // Show the resources the transaction is actually built with.
+      setAuthSimulationResponse(enforceResponse);
+      setSimulationDisplayResult(JSON.stringify(enforceResponse, null, 2));
+      actions.setSimulationResult(JSON.stringify(enforceResponse, null, 2));
 
-      actions.setAssembledXdr(finalXdr);
+      actions.setAssembledXdr(assembled.toXDR());
       actions.setSignedAuthEntriesXdr(signedEntries);
       trackEvent(TrackingEvent.SOROBAN_AUTH_ASSEMBLY_SUCCESS);
     } catch (e) {
@@ -185,6 +248,12 @@ export const SimulateStepContent = ({
     isPending: isSimulateTxPending,
     reset: resetSimulateTx,
   } = useSimulateTx();
+
+  /** Clears the simulation, including the one that ran with signed entries. */
+  const resetSimulation = () => {
+    resetSimulateTx();
+    setAuthSimulationResponse(null);
+  };
 
   // Validate instruction leeway
   useEffect(() => {
@@ -221,6 +290,7 @@ export const SimulateStepContent = ({
     actions.setAssembledXdr(undefined);
     actions.setAuthEntriesXdr([]);
     actions.setSignedAuthEntriesXdr([]);
+    setAuthSimulationResponse(null);
 
     // Reset sign/validate/submit state and stepper completed marks
     actions.resetDownstreamState("sign", steps);
@@ -290,6 +360,11 @@ export const SimulateStepContent = ({
           // Source account credential entries are authorized by the
           // transaction envelope signature — pre-populate them as
           // already signed so only address entries require user action.
+          //
+          // An address entry that already carries a signature was signed
+          // outside Lab (another tool, a wallet's `signAuthEntry`, or a custom
+          // account signer such as ML-DSA, a passkey or a smart account).
+          // It is signed too, and must not be offered for signing again.
           const preSignedEntries: string[] = [];
 
           for (let i = 0; i < entries.length; i++) {
@@ -297,7 +372,7 @@ export const SimulateStepContent = ({
               entries[i],
               "base64",
             );
-            if (!isAddressAuthEntry(entry)) {
+            if (!isAddressAuthEntry(entry) || isSignedAuthEntry(entry)) {
               preSignedEntries[i] = entries[i];
             }
           }
@@ -351,7 +426,12 @@ export const SimulateStepContent = ({
   const isSimulationSuccess = hasSimulationResult && !hasError;
   const authEntries = simulate.authEntriesXdr || [];
   const hasAuthEntries = authEntries.length > 0;
-  const resourceInfo = getSimulationResourceInfo(simulateTxData);
+  // The simulation that runs again with the signed auth entries holds the
+  // resources the transaction is actually built with, so it wins over the
+  // first (record-mode) simulation.
+  const resourceInfo = getSimulationResourceInfo(
+    authSimulationResponse ?? simulateTxData,
+  );
 
   const getErrorMessage = (): string => {
     if (simulateTxError) {
@@ -401,7 +481,7 @@ export const SimulateStepContent = ({
               setXdrFormat(format);
 
               if (hasSimulationResult) {
-                resetSimulateTx();
+                resetSimulation();
               }
             }}
           />
@@ -417,7 +497,7 @@ export const SimulateStepContent = ({
               actions.setInstructionLeeway(e.target.value || undefined);
 
               if (hasSimulationResult) {
-                resetSimulateTx();
+                resetSimulation();
               }
             }}
             error={instrLeewayError}
@@ -428,19 +508,28 @@ export const SimulateStepContent = ({
             <AuthModePicker
               id="simulate-auth-mode"
               value={simulate.authMode}
+              disabled={isAuthModeLocked}
               onChange={(mode) => {
-                resetSimulateTx();
+                resetSimulation();
                 actions.setAuthMode(mode as AuthModeType);
               }}
               note={
-                <>
-                  “Record” is recommended for simulation. “Record” discovers
-                  which authorization entries are required.
-                  <SdsLink href="https://developers.stellar.org/docs/learn/fundamentals/contract-development/contract-interactions/transaction-simulation#authorization">
-                    Learn more
-                  </SdsLink>
-                  .
-                </>
+                isAuthModeLocked ? (
+                  <>
+                    This transaction already carries authorization entries, so
+                    it has to be simulated in “Enforce” mode. “Record” mode
+                    fails with an auth footprint.
+                  </>
+                ) : (
+                  <>
+                    “Record” is recommended for simulation. “Record” discovers
+                    which authorization entries are required.
+                    <SdsLink href="https://developers.stellar.org/docs/learn/fundamentals/contract-development/contract-interactions/transaction-simulation#authorization">
+                      Learn more
+                    </SdsLink>
+                    .
+                  </>
+                )
               }
             />
           ) : null}

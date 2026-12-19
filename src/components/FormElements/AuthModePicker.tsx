@@ -16,6 +16,7 @@ const AUTH_MODE_OPTIONS: { id: string; label: string }[] = [
  * @param value - Currently selected auth mode
  * @param onChange - Callback when the auth mode changes
  * @param note - Optional note text (React node) displayed below the select
+ * @param disabled - When true, the mode can't be changed
  *
  * @example
  * <AuthModePicker
@@ -30,17 +31,20 @@ export const AuthModePicker = ({
   value,
   onChange,
   note,
+  disabled,
 }: {
   id: string;
   value: AuthModeType | string;
   onChange: (mode: AuthModeType) => void;
   note?: React.ReactNode;
+  disabled?: boolean;
 }) => (
   <Select
     id={id}
     fieldSize="md"
     label="Auth mode"
     value={value}
+    disabled={disabled}
     onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
       onChange(e.target.value as AuthModeType);
     }}
