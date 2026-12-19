@@ -1,7 +1,7 @@
 // Jest globals (describe, expect, it) are available globally
 import {
   xdr,
-  ScInt,
+  nativeToScVal,
   Account,
   Address,
   MuxedAccount,
@@ -131,7 +131,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
     const scVals: xdr.ScVal[] = [];
     const scValsResult = getScValsFromArgs(args, scVals);
     const expectedResult: xdr.ScVal[] = [
-      new ScInt(args.i128.value, { type: "i128" }).toScVal(),
+      nativeToScVal(args.i128.value, { type: "i128" }),
     ];
     expect(expectedResult).toEqual(scValsResult);
   });
@@ -147,7 +147,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
     const scVals: xdr.ScVal[] = [];
     const scValsResult = getScValsFromArgs(args, scVals);
     const expectedResult: xdr.ScVal[] = [
-      new ScInt(args.i128.value, { type: "i128" }).toScVal(),
+      nativeToScVal(args.i128.value, { type: "i128" }),
     ];
 
     expect(expectedResult).toEqual(scValsResult);
@@ -164,7 +164,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
     const scVals: xdr.ScVal[] = [];
     const scValsResult = getScValsFromArgs(args, scVals);
     const expectedResult: xdr.ScVal[] = [
-      new ScInt(args.u128.value, { type: "u128" }).toScVal(),
+      nativeToScVal(args.u128.value, { type: "u128" }),
     ];
 
     expect(expectedResult).toEqual(scValsResult);
@@ -181,7 +181,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
     const scVals: xdr.ScVal[] = [];
     const scValsResult = getScValsFromArgs(args, scVals);
     const expectedResult: xdr.ScVal[] = [
-      new ScInt(args.i256.value, { type: "i256" }).toScVal(),
+      nativeToScVal(args.i256.value, { type: "i256" }),
     ];
     expect(expectedResult).toEqual(scValsResult);
   });
@@ -197,7 +197,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
     const scVals: xdr.ScVal[] = [];
     const scValsResult = getScValsFromArgs(args, scVals);
     const expectedResult: xdr.ScVal[] = [
-      new ScInt(args.i256.value, { type: "i256" }).toScVal(),
+      nativeToScVal(args.i256.value, { type: "i256" }),
     ];
 
     expect(expectedResult).toEqual(scValsResult);
@@ -214,7 +214,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
     const scVals: xdr.ScVal[] = [];
     const scValsResult = getScValsFromArgs(args, scVals);
     const expectedResult: xdr.ScVal[] = [
-      new ScInt(args.u256.value, { type: "u256" }).toScVal(),
+      nativeToScVal(args.u256.value, { type: "u256" }),
     ];
 
     expect(expectedResult).toEqual(scValsResult);
@@ -685,7 +685,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
     const expectedResult: xdr.ScVal[] = [
       xdr.ScVal.scvVec([
         new Address(MUXED_CONTRACT).toScVal(),
-        new ScInt("10", { type: "i128" }).toScVal(),
+        nativeToScVal("10", { type: "i128" }),
       ]),
     ];
 
@@ -706,7 +706,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
       xdr.ScVal.scvMap([
         new xdr.ScMapEntry({
           key: xdr.ScVal.scvSymbol("amount"),
-          val: new ScInt("10", { type: "i128" }).toScVal(),
+          val: nativeToScVal("10", { type: "i128" }),
         }),
         new xdr.ScMapEntry({
           key: xdr.ScVal.scvSymbol("to"),
@@ -1025,7 +1025,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
     const vec = [
       xdr.ScVal.scvSymbol(args.complex.tag),
       new Address(args.complex.values[0].value).toScVal(),
-      new ScInt(args.complex.values[1].value, { type: "i128" }).toScVal(),
+      nativeToScVal(args.complex.values[1].value, { type: "i128" }),
     ];
 
     const expectedResult: xdr.ScVal[] = [xdr.ScVal.scvVec(vec)];
@@ -1159,7 +1159,7 @@ describe("convert js arguments to smart contract values using getScValsFromArgs"
               new Address(
                 "GBQXC7ZQHOUAM5JBU5YEC7VE2AT3GUQKK5ACH47HM77CDC7QBU5VZEEV",
               ).toScVal(),
-              new ScInt("10", { type: "i128" }).toScVal(),
+              nativeToScVal("10", { type: "i128" }),
             ]),
           ]),
         }),
