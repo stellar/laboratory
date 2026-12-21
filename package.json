@@ -49,7 +49,7 @@
     "lodash": "^4.17.21",
     "lossless-json": "^4.0.2",
     "next": "16.4.6",
-    "papaparse": "^5.5.2",
+    "papaparse": "^5.7.1",
     "react": "^19.2.2",
     "react-diff-viewer-continued": "^4.4.0",
     "react-dom": "^19.2.2",
